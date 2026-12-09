@@ -51,7 +51,7 @@ echo "Building Nestbolt $NESTBOLT_TAG ($NESTBOLT_COMMIT) for WebAssembly..."
 )
 
 mkdir -p "$OUT_DIR"
-rm -f "$OUT_DIR/nestbolt_wasm.js" "$OUT_DIR/nestbolt_wasm.d.ts" "$OUT_DIR/nestbolt_wasm_bg.wasm"
+rm -f "$OUT_DIR/nestbolt_wasm.js" "$OUT_DIR/nestbolt_wasm.mjs" "$OUT_DIR/nestbolt_wasm.d.ts" "$OUT_DIR/nestbolt_wasm_bg.wasm"
 wasm-bindgen --target web --out-dir "$OUT_DIR" \
   "$SOURCE_DIR/target/wasm32-unknown-unknown/release/nestbolt_wasm.wasm"
 # Use .mjs so Node-based engine smoke tests and browser module Workers both
