@@ -5,7 +5,7 @@ const root = new URL("../", import.meta.url);
 const wasm = await readFile(new URL("public/engine/nestbolt_wasm_bg.wasm", root));
 const glue = await import(new URL("public/engine/nestbolt_wasm.js", root).href);
 
-await glue.default(wasm);
+await glue.default({ module_or_path: wasm });
 
 const drawing = `<svg xmlns="http://www.w3.org/2000/svg" width="200mm" height="150mm" viewBox="0 0 200 150">
   <rect x="0" y="0" width="60" height="30"/>
