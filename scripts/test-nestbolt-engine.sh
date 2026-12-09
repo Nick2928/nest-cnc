@@ -3,7 +3,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 WASM="$ROOT/public/engine/nestbolt_wasm_bg.wasm"
-GLUE="$ROOT/public/engine/nestbolt_wasm.js"
+GLUE="$ROOT/public/engine/nestbolt_wasm.mjs"
 
 if [ ! -s "$WASM" ] || [ ! -s "$GLUE" ]; then
   echo "Nestbolt WebAssembly build is missing. Run npm run build:engine first." >&2
