@@ -7,14 +7,17 @@
   },
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "bash scripts/build-nestbolt-wasm.sh && next build",
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "preview": "npx @opennextjs/cloudflare build && npx @opennextjs/cloudflare preview",
     "deploy": "npx @opennextjs/cloudflare build && npx @opennextjs/cloudflare deploy",
     "upload": "npx @opennextjs/cloudflare build && npx @opennextjs/cloudflare upload",
-    "cf-typegen": "wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts"
+    "cf-typegen": "wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts",
+    "build:app": "next build",
+    "build:engine": "bash scripts/build-nestbolt-wasm.sh",
+    "test:engine": "bash scripts/test-nestbolt-engine.sh"
   },
   "dependencies": {
     "lucide-react": "^0.468.0",
