@@ -20,7 +20,7 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             ~/.rustup/toolchains
-            /tmp/nestbolt-v0.2.0
+            ${{ runner.temp }}/nestbolt-v0.2.0
           key: ${{ runner.os }}-nestbolt-wasm-1.98.1-0.2.0-${{ hashFiles('scripts/build-nestbolt-wasm.sh') }}
           restore-keys: |
             ${{ runner.os }}-nestbolt-wasm-1.98.1-0.2.0-
