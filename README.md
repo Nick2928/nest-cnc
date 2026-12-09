@@ -3,28 +3,55 @@
 A local-first CNC workflow platform for nesting, DXF diagnostics, quoting, and shop operations.
 
 ## Product principles
-- CAD geometry and source files stay in the user's browser/device.
-- Cloud services store account, order, quote metadata, and operational records only.
-- Never upload source DXF/SVG geometry unless a future feature explicitly requires it and the user opts in.
-- Keep the nesting engine isolated behind a typed adapter so the proven geometry core can be integrated without coupling it to the UI.
+
+- DXF/SVG source files and derived geometry stay on the user's device.
+- CAD parsing, diagnostics, nesting, validation, previews, and exports run in browser Web Workers.
+- Cloud services are reserved for account, order, quote, material-catalog, and operational metadata.
+- Never send original CAD files or nesting geometry to cloud APIs.
 
 ## Stack
-- Next.js App Router
-- React + TypeScript
-- Tailwind CSS
-- Lucide React icons
 
-## Development
+- Next.js App Router, React, TypeScript, Tailwind CSS
+- Cloudflare Workers + OpenNext
+- Nestbolt v0.2.0 Rust/WebAssembly nesting engine
+- Browser Web Workers for local CAD work
+
+## Current capabilities
+
+- **Nesting:** import DXF/SVG, configure sheet dimensions, margins, part spacing, rotation rules and search time; run local nesting; validate the result; preview the sheet; export SVG/DXF.
+- **DXF Doctor:** inspect DXF/SVG importability, open contours, unit declarations, importer warnings, repaired gaps and duplicate-segment cleanup.
+- Other SaaS modules are still UI foundations. Authentication, account persistence, order APIs, billing, and cloud business data are not wired yet.
+
+## Local development
+
+Requirements: Node.js 22, Git, curl, and Rust 1.98.1 (the build script installs the Rust toolchain and `wasm32-unknown-unknown` target when required).
+
 ```bash
 npm install
 npm run dev
 ```
 
-## Current status
-Phase 1: SaaS application shell and dashboard. Module screens are product-ready UI foundations; engine execution, authentication, persistence, billing, and cloud APIs are not wired yet.
+The first engine build downloads the pinned Nestbolt source tag and compiles its WebAssembly module. Generated files are placed in `public/engine/` and are ignored by Git.
+
+Useful commands:
+
+```bash
+npm run build:engine
+npm run test:engine
+npm run build
+```
+
+Run `npm run test:engine` after building the engine. It smoke-tests decoding, inspection, import, nesting, independent validation, and SVG export.
+
+## Nesting engine
+
+NEST CNC currently pins [Nestbolt v0.2.0](https://github.com/skulitom/Nestbolt/tree/v0.2.0) at commit `1c2a354ce6279005bf544276b306207e8ae1c18f`. Do not update this pin casually: benchmark and shop-file regression tests must be run before an engine upgrade.
+
+The WASM build is generated with wasm-bindgen 0.2.129. The browser loads it from `/engine/` and executes it inside `public/engine/nestbolt-worker.js`. See [Nestbolt integration notes](docs/NESTBOLT_ENGINE.md).
 
 ## Privacy boundary
-Browser-side CAD parsing, preview, geometry transforms, and nesting belong in Web Workers. Cloud APIs must accept order/business metadata only, not CAD file contents or geometry payloads.
+
+The browser reads local file bytes and transfers them only to a same-origin Web Worker. The Worker calls the local WASM module. No CAD file, geometry, layout, or import report is sent to a server. Cloudflare serves the application and static engine assets; it does not run nesting jobs.
 
 ## Deploy to Cloudflare Workers
 
@@ -36,8 +63,10 @@ This repository is configured for **Cloudflare Workers + OpenNext**.
 4. Set **Build command** to `npx @opennextjs/cloudflare build`.
 5. Set **Deploy command** to `npx @opennextjs/cloudflare deploy`.
 6. Set **Preview command** to `npx @opennextjs/cloudflare preview`.
-7. Save settings, then retry the deployment.
+7. Use Node.js 22 in the build environment and retry the deployment.
 
-The Worker name in `wrangler.jsonc` is `nest-cnc` and must match the Worker name in the Cloudflare dashboard. Use Node.js 22 for the build environment.
+The OpenNext build invokes the package build script, which compiles the pinned Nestbolt WASM engine before Next.js generates the Cloudflare bundle. The engine is a static asset, not part of a Cloudflare server-side CAD API.
 
-The OpenNext adapter creates the Worker bundle in `.open-next/`. The application UI is hosted by Cloudflare, while CAD file reading, geometry processing, nesting, validation, and exports are intended to execute locally in browser Web Workers. Do not add CAD source files or derived geometry to Cloudflare storage.
+## Licensing
+
+See [third-party notices](THIRD_PARTY_NOTICES.md) and the full license texts in `third-party-licenses/`.
