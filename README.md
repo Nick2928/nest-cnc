@@ -60,12 +60,12 @@ This repository is configured for **Cloudflare Workers + OpenNext**.
 1. In Cloudflare, open the `nest-cnc` Worker → **Settings → Builds**.
 2. Connect this GitHub repository and select the `main` production branch.
 3. Set the root directory to `/`.
-4. Set **Build command** to `npx @opennextjs/cloudflare build`.
+4. Set **Build command** to `npm run build:engine && npx @opennextjs/cloudflare build`.
 5. Set **Deploy command** to `npx @opennextjs/cloudflare deploy`.
 6. Set **Preview command** to `npx @opennextjs/cloudflare preview`.
 7. Use Node.js 22 in the build environment and retry the deployment.
 
-The OpenNext build invokes the package build script, which compiles the pinned Nestbolt WASM engine before Next.js generates the Cloudflare bundle. The engine is a static asset, not part of a Cloudflare server-side CAD API.
+The Cloudflare build command first compiles the pinned Nestbolt WASM engine, then OpenNext generates the Cloudflare bundle. The engine is a static asset, not part of a Cloudflare server-side CAD API.
 
 ## Licensing
 
