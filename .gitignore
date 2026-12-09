@@ -23,3 +23,5 @@ public/engine/nestbolt_wasm_bg.wasm
 public/engine/*-LICENSE.txt
 public/engine/THIRD_PARTY_NOTICES.txt
 public/engine/ENGINE-VERSION.txt
+
+public/engine/nestbolt_wasm.mjs
