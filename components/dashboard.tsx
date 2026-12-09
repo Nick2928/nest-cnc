@@ -5,7 +5,7 @@ import DxfDoctorWorkspace from "@/components/modules/DxfDoctorWorkspace";
 import NestingWorkspace from "@/components/modules/NestingWorkspace";
 import {
   Activity, ArrowDownRight, ArrowRight, ArrowUpRight, Bell, Boxes, ChevronDown,
-  CircleHelp, Clock3, Command, FileCheck2, FileCog, FilePlus2, Gauge, LayoutDashboard,
+  CircleHelp, Clock3, Command, FileCheck2, FileCog, Gauge, LayoutDashboard,
   Menu, MoreHorizontal, Package, Plus, Search, Settings2, ShieldCheck, Sparkles,
   Wrench, X, Zap
 } from "lucide-react";
