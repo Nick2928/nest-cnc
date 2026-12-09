@@ -4,7 +4,7 @@ import init, {
   import_files_with_options,
   inspect_files,
   nest
-} from "./nestbolt_wasm.js";
+} from "./nestbolt_wasm.mjs";
 
 let initialization;
 
