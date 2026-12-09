@@ -14,7 +14,18 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.rustup/toolchains
+            /tmp/nestbolt-v0.2.0
+          key: ${{ runner.os }}-nestbolt-wasm-1.98.1-0.2.0-${{ hashFiles('scripts/build-nestbolt-wasm.sh') }}
+          restore-keys: |
+            ${{ runner.os }}-nestbolt-wasm-1.98.1-0.2.0-
       - run: npm install --no-audit --no-fund
       - run: npm run typecheck
       - run: npm run lint
-      - run: npm run build
+      - run: npx @opennextjs/cloudflare build
+      - run: npm run test:engine
