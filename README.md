@@ -33,9 +33,9 @@ This repository is configured for **Cloudflare Workers + OpenNext**.
 1. In Cloudflare, open the `nest-cnc` Worker → **Settings → Builds**.
 2. Connect this GitHub repository and select the `main` production branch.
 3. Set the root directory to `/`.
-4. Set **Build command** to `npx opennextjs-cloudflare build`.
-5. Set **Deploy command** to `npx opennextjs-cloudflare deploy`.
-6. Set **Preview command** to `npx opennextjs-cloudflare preview`.
+4. Set **Build command** to `npx @opennextjs/cloudflare build`.
+5. Set **Deploy command** to `npx @opennextjs/cloudflare deploy`.
+6. Set **Preview command** to `npx @opennextjs/cloudflare preview`.
 7. Save settings, then retry the deployment.
 
 The Worker name in `wrangler.jsonc` is `nest-cnc` and must match the Worker name in the Cloudflare dashboard. Use Node.js 22 for the build environment.
