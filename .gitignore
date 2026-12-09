@@ -15,3 +15,11 @@ build
 !.env.example
 *.log
 .DS_Store
+
+# Generated Nestbolt WebAssembly glue and binary
+public/engine/nestbolt_wasm.js
+public/engine/nestbolt_wasm.d.ts
+public/engine/nestbolt_wasm_bg.wasm
+public/engine/*-LICENSE.txt
+public/engine/THIRD_PARTY_NOTICES.txt
+public/engine/ENGINE-VERSION.txt
