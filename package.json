@@ -6,7 +6,7 @@
     "node": ">=22 <23"
   },
   "scripts": {
-    "dev": "next dev",
+    "dev": "bash scripts/build-nestbolt-wasm.sh && next dev",
     "build": "bash scripts/build-nestbolt-wasm.sh && next build",
     "start": "next start",
     "lint": "eslint .",
