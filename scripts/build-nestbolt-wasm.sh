@@ -50,8 +50,8 @@ echo "Building Nestbolt $NESTBOLT_TAG ($NESTBOLT_COMMIT) for WebAssembly..."
   cargo +"$RUST_TOOLCHAIN" build --locked --release -p nestbolt-wasm --target wasm32-unknown-unknown
 )
 
-rm -rf "$OUT_DIR"
 mkdir -p "$OUT_DIR"
+rm -f "$OUT_DIR/nestbolt_wasm.js" "$OUT_DIR/nestbolt_wasm.d.ts" "$OUT_DIR/nestbolt_wasm_bg.wasm"
 wasm-bindgen --target web --out-dir "$OUT_DIR" \
   "$SOURCE_DIR/target/wasm32-unknown-unknown/release/nestbolt_wasm.wasm"
 
@@ -60,8 +60,10 @@ if [ ! -s "$OUT_DIR/nestbolt_wasm.js" ] || [ ! -s "$OUT_DIR/nestbolt_wasm_bg.was
   exit 1
 fi
 
-cp "$SOURCE_DIR/LICENSE" "$OUT_DIR/NESTBOLT-LICENSE.txt"
-cp "$SOURCE_DIR/crates/core/Sparrow_LICENSE" "$OUT_DIR/SPARROW-LICENSE.txt"
+cp "$ROOT/third-party-licenses/NESTBOLT-MIT.txt" "$OUT_DIR/NESTBOLT-LICENSE.txt"
+cp "$ROOT/third-party-licenses/SPARROW-MIT.txt" "$OUT_DIR/SPARROW-LICENSE.txt"
+cp "$ROOT/third-party-licenses/JAGUA-RS-MPL-2.0.txt" "$OUT_DIR/JAGUA-RS-LICENSE.txt"
+cp "$ROOT/third-party-licenses/CLIPPER2-RUST-BSL-1.0.txt" "$OUT_DIR/CLIPPER2-RUST-LICENSE.txt"
 cp "$SOURCE_DIR/THIRD_PARTY_NOTICES" "$OUT_DIR/THIRD_PARTY_NOTICES.txt"
 cat > "$OUT_DIR/ENGINE-VERSION.txt" <<EOF
 Engine: Nestbolt $NESTBOLT_TAG
