@@ -25,7 +25,7 @@ function ReportCard({ item }: { item: FileImportReport }) {
   const gaps = report.closed_gaps ?? [];
   const units = report.units;
   const cleanup = report.cleanup;
-  const issues = entries.length + open.length;
+  const issues = Math.max(entries.length, open.length);
 
   return <section className="rounded-2xl border border-[var(--line)] bg-white p-5">
     <div className="flex flex-wrap items-center justify-between gap-3">
