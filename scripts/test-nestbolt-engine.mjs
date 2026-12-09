@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 
 const root = new URL("../", import.meta.url);
 const wasm = await readFile(new URL("public/engine/nestbolt_wasm_bg.wasm", root));
-const glue = await import(new URL("public/engine/nestbolt_wasm.js", root).href);
+const glue = await import(new URL("public/engine/nestbolt_wasm.mjs", root).href);
 
 await glue.default({ module_or_path: wasm });
 
