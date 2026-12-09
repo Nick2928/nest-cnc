@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import DxfDoctorWorkspace from "@/components/modules/DxfDoctorWorkspace";
+import NestingWorkspace from "@/components/modules/NestingWorkspace";
 import {
   Activity, ArrowDownRight, ArrowRight, ArrowUpRight, Bell, Boxes, ChevronDown,
   CircleHelp, Clock3, Command, FileCheck2, FileCog, FilePlus2, Gauge, LayoutDashboard,
@@ -147,7 +149,7 @@ export default function Dashboard() {
   const info = moduleInfo[active];
 
   function action() {
-    setNotice(active === "Nesting" || active === "DXF Doctor" ? "The local CAD engine is not connected yet. This is the next integration milestone." : "This workflow UI is scaffolded. Data persistence and cloud APIs are not connected yet.");
+    setNotice("This workflow is still being built. No CAD files are uploaded or stored in the cloud.");
   }
 
   return <div className="min-h-screen">
@@ -170,10 +172,10 @@ export default function Dashboard() {
       <div className="mx-auto max-w-[1440px] px-4 py-7 sm:px-7 sm:py-9">
         <div className="mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div><div className="mb-2 text-[11px] font-bold tracking-[1.7px] text-orange-600">{info.eyebrow}</div><h1 className="text-[28px] font-semibold tracking-[-1px] sm:text-[32px]">{info.title}</h1><p className="mt-1.5 text-[13px] text-slate-500">{info.description}</p></div>
-          <button onClick={action} className="inline-flex h-10 items-center justify-center gap-2 self-start rounded-lg bg-[var(--accent)] px-4 text-[12px] font-semibold text-white shadow-sm shadow-orange-200 transition hover:bg-orange-600 sm:self-auto"><Plus size={15}/>{info.action}</button>
+          {active !== "Nesting" && active !== "DXF Doctor" && <button onClick={action} className="inline-flex h-10 items-center justify-center gap-2 self-start rounded-lg bg-[var(--accent)] px-4 text-[12px] font-semibold text-white shadow-sm shadow-orange-200 transition hover:bg-orange-600 sm:self-auto"><Plus size={15}/>{info.action}</button>}
         </div>
         {notice && <div className="mb-5 flex items-start justify-between gap-3 rounded-xl border border-orange-200 bg-orange-50 px-4 py-3 text-[13px] text-orange-900"><span>{notice}</span><button onClick={() => setNotice("")}><X size={14}/></button></div>}
-        {active === "Overview" ? <Overview onSelect={setActive}/> : <ModulePlaceholder active={active} onAction={action}/>}
+        {active === "Overview" ? <Overview onSelect={setActive}/> : active === "Nesting" ? <NestingWorkspace/> : active === "DXF Doctor" ? <DxfDoctorWorkspace/> : <ModulePlaceholder active={active} onAction={action}/>}
         <footer className="mt-9 flex flex-col justify-between gap-2 border-t border-[var(--line)] pt-5 text-[11px] text-slate-400 sm:flex-row"><span>© 2026 NEST CNC. Built for modern fabrication teams.</span><span className="flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500"/> CAD processing stays on your device</span></footer>
       </div>
     </main>
