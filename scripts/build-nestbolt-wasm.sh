@@ -54,8 +54,11 @@ mkdir -p "$OUT_DIR"
 rm -f "$OUT_DIR/nestbolt_wasm.js" "$OUT_DIR/nestbolt_wasm.d.ts" "$OUT_DIR/nestbolt_wasm_bg.wasm"
 wasm-bindgen --target web --out-dir "$OUT_DIR" \
   "$SOURCE_DIR/target/wasm32-unknown-unknown/release/nestbolt_wasm.wasm"
+# Use .mjs so Node-based engine smoke tests and browser module Workers both
+# interpret the generated wasm-bindgen glue as native ECMAScript modules.
+mv "$OUT_DIR/nestbolt_wasm.js" "$OUT_DIR/nestbolt_wasm.mjs"
 
-if [ ! -s "$OUT_DIR/nestbolt_wasm.js" ] || [ ! -s "$OUT_DIR/nestbolt_wasm_bg.wasm" ]; then
+if [ ! -s "$OUT_DIR/nestbolt_wasm.mjs" ] || [ ! -s "$OUT_DIR/nestbolt_wasm_bg.wasm" ]; then
   echo "WebAssembly output is missing." >&2
   exit 1
 fi
