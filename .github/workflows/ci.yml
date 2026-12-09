@@ -17,4 +17,4 @@ jobs:
       - run: npm install --no-audit --no-fund
       - run: npm run typecheck
       - run: npm run lint
-      - run: npx @opennextjs/cloudflare build
+      - run: npm run build
