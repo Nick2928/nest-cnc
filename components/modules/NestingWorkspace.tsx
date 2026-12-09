@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ArrowDownToLine, Boxes, CheckCircle2, FileUp, LoaderCircle, Play, ShieldCheck, Trash2, TriangleAlert } from "lucide-react";
+import { ArrowDownToLine, CheckCircle2, FileUp, LoaderCircle, Play, ShieldCheck, Trash2, TriangleAlert } from "lucide-react";
 import { runNestbolt, type EngineProgress, type NestLayout, type NestLibraryPart, type NestResponse } from "@/lib/nesting/engine-client";
 
 const palette = ["#e7a34f", "#6e9dbf", "#8db88a", "#c58eb6", "#d68f72", "#8e9bd0", "#b5a16f", "#75aaa8"];
@@ -188,7 +188,7 @@ export default function NestingWorkspace() {
           {finalResult && <div className="flex flex-wrap gap-2"><button disabled={!valid} onClick={() => void exportFile("svg")} className="inline-flex h-9 items-center gap-2 rounded-lg border border-slate-200 px-3 text-[12px] font-semibold hover:bg-slate-50 disabled:opacity-40"><ArrowDownToLine size={14}/> SVG</button><button disabled={!valid} onClick={() => void exportFile("dxf")} className="inline-flex h-9 items-center gap-2 rounded-lg border border-slate-200 px-3 text-[12px] font-semibold hover:bg-slate-50 disabled:opacity-40"><ArrowDownToLine size={14}/> DXF</button></div>}
         </div>
         <div className="mt-4"><SheetPreview parts={response.library.parts} layout={previewLayout} sheetId={previewSheet} width={width} height={height}/></div>
-        <p className="mt-3 text-[11px] leading-relaxed text-slate-400">Preview uses the engine's flattened collision polygons. Exported SVG/DXF files are generated from the imported source geometry by Nestbolt.</p>
+        <p className="mt-3 text-[11px] leading-relaxed text-slate-400">Preview uses the engine flattened collision polygons. Exported SVG/DXF files are generated from the imported source geometry by Nestbolt.</p>
       </section>}
     </>}
   </div>;
