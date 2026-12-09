@@ -1,3 +1,5 @@
 # Web Workers
 
-CAD parsing, geometry normalization, diagnostics, nesting, and export preparation should run in browser workers. Keep heavy computation away from the React main thread. Never post CAD payloads to a remote endpoint.
+The local CAD worker is `public/engine/nestbolt-worker.js`. The build script compiles the pinned Nestbolt source into the adjacent wasm-bindgen module and WebAssembly binary.
+
+File decoding, CAD inspection/import, nesting, layout validation, and export preparation run in the browser worker. Do not post source geometry, file bytes, or layout data to remote APIs.
