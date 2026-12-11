@@ -83,6 +83,7 @@ export interface NestJobOptions {
   edge_spacing_mm: number;
   seconds: number;
   rotation: "quarter" | "step15" | "free" | "fixed";
+  quantities?: Record<string, number>;
 }
 
 export interface NestResponse {
