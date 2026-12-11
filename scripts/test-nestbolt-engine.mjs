@@ -24,7 +24,7 @@ assert.equal(library.parts.length, 2, "the sample SVG should produce two closed 
 const request = {
   parts: library.parts.map((part) => ({
     id: part.id,
-    quantity: 1,
+    quantity: 2,
     rotations: { kind: "list", degrees: [0, 90, 180, 270] }
   })),
   sheets: [{
@@ -49,7 +49,8 @@ const nested = JSON.parse(glue.nest(
 ));
 
 assert.equal(nested.validation.valid, true, "nesting result must pass the independent validator");
-assert.equal(nested.layout.placements.length, 2, "both test parts should be placed");
+assert.equal(nested.validation.metrics.requested_parts, 4, "quantity should request two copies of each imported part");
+assert.equal(nested.layout.placements.length, 4, "both test parts should be placed twice");
 assert.ok(nested.layout.sheets.length >= 1, "the layout should contain a used sheet");
 
 const svg = glue.export_sheet(
