@@ -5,6 +5,11 @@ import { ArrowDownToLine, CheckCircle2, FileUp, LoaderCircle, Play, ShieldCheck,
 import { runNestbolt, type EngineProgress, type NestLayout, type NestLibraryPart, type NestResponse } from "@/lib/nesting/engine-client";
 
 const palette = ["#e7a34f", "#6e9dbf", "#8db88a", "#c58eb6", "#d68f72", "#8e9bd0", "#b5a16f", "#75aaa8"];
+const MAX_PART_QUANTITY = 1000;
+
+function fileKey(file: File) {
+  return `${file.name}-${file.size}-${file.lastModified}`;
+}
 
 function partPath(part: NestLibraryPart) {
   const polygons = part.components?.length ? part.components : [part.polygon];
@@ -49,6 +54,7 @@ function SheetPreview({
 
 export default function NestingWorkspace() {
   const [files, setFiles] = useState<File[]>([]);
+  const [quantities, setQuantities] = useState<Record<string, number>>({});
   const [width, setWidth] = useState(600);
   const [height, setHeight] = useState(400);
   const [margin, setMargin] = useState(5);
@@ -60,6 +66,34 @@ export default function NestingWorkspace() {
   const [progress, setProgress] = useState<EngineProgress | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+
+  function addFiles(incoming: FileList | File[]) {
+    const accepted = Array.from(incoming).filter((file) => /\\.(dxf|svg)$/i.test(file.name));
+    setFiles((current) => {
+      const next = [...current];
+      for (const file of accepted) {
+        if (!next.some((item) => fileKey(item) === fileKey(file))) next.push(file);
+      }
+      return next;
+    });
+    setQuantities((current) => {
+      const next = { ...current };
+      for (const file of accepted) next[fileKey(file)] ??= 1;
+      return next;
+    });
+    setResponse(null);
+    setError("");
+  }
+
+  function removeFile(file: File) {
+    setFiles((current) => current.filter((item) => fileKey(item) !== fileKey(file)));
+    setQuantities((current) => {
+      const next = { ...current };
+      delete next[fileKey(file)];
+      return next;
+    });
+    setResponse(null);
+  }
 
   async function run() {
     if (!files.length || busy) return;
@@ -128,15 +162,34 @@ export default function NestingWorkspace() {
       </div>
 
       <label className="mt-5 flex min-h-[135px] cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50/70 px-5 py-6 text-center transition hover:border-orange-300 hover:bg-orange-50/40">
-        <input className="sr-only" type="file" accept=".dxf,.svg" multiple onChange={(event) => { if (event.target.files) { setFiles(Array.from(event.target.files)); setResponse(null); setError(""); } event.target.value = ""; }}/>
+        <input className="sr-only" type="file" accept=".dxf,.svg" multiple onChange={(event) => { if (event.target.files) addFiles(event.target.files); event.target.value = ""; }}/>
         <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-orange-100 text-orange-600"><FileUp size={20}/></span>
         <span className="mt-3 text-[14px] font-semibold">Choose DXF or SVG part drawings</span>
         <span className="mt-1 text-[12px] text-slate-500">Closed contours become parts. You can import more than one file.</span>
       </label>
 
-      {files.length > 0 && <div className="mt-4 rounded-xl border border-[var(--line)]">
-        <div className="flex items-center justify-between border-b border-[var(--line)] px-4 py-3"><span className="text-[12px] font-semibold">Input files ({files.length})</span><button onClick={() => { setFiles([]); setResponse(null); }} className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 hover:text-rose-600"><Trash2 size={13}/> Clear</button></div>
-        <div className="divide-y divide-slate-100">{files.map((file) => <div key={`${file.name}-${file.size}`} className="flex items-center justify-between gap-3 px-4 py-2.5"><span className="truncate text-[12px] font-medium">{file.name}</span><span className="shrink-0 text-[11px] text-slate-400">{(file.size / 1024).toFixed(1)} KB</span></div>)}</div>
+      {files.length > 0 && <div className="mt-4 overflow-hidden rounded-xl border border-[var(--line)]">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--line)] px-4 py-3">
+          <div><span className="text-[12px] font-semibold">Input files ({files.length})</span><p className="mt-0.5 text-[11px] text-slate-400">Set how many copies to nest from each drawing.</p></div>
+          <button onClick={() => { setFiles([]); setQuantities({}); setResponse(null); }} className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 hover:text-rose-600"><Trash2 size={13}/> Clear</button>
+        </div>
+        <div className="divide-y divide-slate-100">{files.map((file) => {
+          const key = fileKey(file);
+          const quantity = quantities[key] ?? 1;
+          return <div key={key} className="grid grid-cols-[minmax(0,1fr)_104px_34px] items-center gap-3 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_130px_36px]">
+            <div className="min-w-0"><div className="truncate text-[12px] font-medium">{file.name}</div><div className="mt-0.5 text-[11px] text-slate-400">{(file.size / 1024).toFixed(1)} KB</div></div>
+            <label className="text-[10px] font-semibold text-slate-500">Quantity
+              <input type="number" min="1" max={MAX_PART_QUANTITY} step="1" inputMode="numeric" aria-label={`Quantity for ${file.name}`} value={quantity} onChange={(event) => {
+                const raw = event.target.value;
+                const value = raw === "" ? 0 : Math.min(MAX_PART_QUANTITY, Math.max(0, Math.floor(Number(raw))));
+                setQuantities((current) => ({ ...current, [key]: value }));
+                setResponse(null);
+              }} onBlur={() => setQuantities((current) => ({ ...current, [key]: Math.min(MAX_PART_QUANTITY, Math.max(1, current[key] || 1)) }))} className="mt-1 block h-9 w-full rounded-lg border border-slate-200 bg-white px-2 text-[13px] font-semibold text-slate-900 outline-none focus:border-orange-400"/>
+            </label>
+            <button aria-label={`Remove ${file.name}`} onClick={() => removeFile(file)} className="mt-4 rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-rose-600"><Trash2 size={14}/></button>
+          </div>;
+        })}</div>
+        <div className="border-t border-slate-100 bg-slate-50/70 px-4 py-2.5 text-[11px] text-slate-500">Quantity applies to every closed part detected inside that drawing. Maximum {MAX_PART_QUANTITY} copies per drawing.</div>
       </div>}
 
       <div className="mt-6">
@@ -153,7 +206,7 @@ export default function NestingWorkspace() {
       </div>
 
       <div className="mt-6 flex flex-wrap items-center gap-3">
-        <button disabled={!files.length || busy || width <= 0 || height <= 0 || seconds < 1} onClick={run} className="inline-flex h-11 items-center gap-2 rounded-xl bg-[var(--accent)] px-5 text-[13px] font-semibold text-white shadow-sm shadow-orange-200 transition hover:bg-orange-600 disabled:cursor-not-allowed disabled:opacity-50">
+        <button disabled={!files.length || busy || width <= 0 || height <= 0 || seconds < 1 || files.some((file) => !Number.isInteger(quantities[fileKey(file)] ?? 1) || (quantities[fileKey(file)] ?? 1) < 1 || (quantities[fileKey(file)] ?? 1) > MAX_PART_QUANTITY)} onClick={run} className="inline-flex h-11 items-center gap-2 rounded-xl bg-[var(--accent)] px-5 text-[13px] font-semibold text-white shadow-sm shadow-orange-200 transition hover:bg-orange-600 disabled:cursor-not-allowed disabled:opacity-50">
           {busy ? <LoaderCircle size={16} className="animate-spin"/> : <Play size={16}/>}
           {busy ? "Optimizing sheet layout..." : "Run nesting"}
         </button>
