@@ -64,11 +64,18 @@ self.onmessage = async (event) => {
       const margin = Number(options.margin_mm ?? 5);
       const request = {
         name: "NEST CNC job",
-        parts: imported.library.parts.map((part) => ({
-          id: part.id,
-          quantity: 1,
-          rotations
-        })),
+        parts: imported.library.parts.map((part) => {
+          const sourceFile = files.find(({ name }) => part.source.startsWith(`${name}#`))?.name;
+          const requested = sourceFile ? Number(options.quantities?.[sourceFile] ?? 1) : 1;
+          const quantity = Number.isFinite(requested)
+            ? Math.min(1000, Math.max(1, Math.floor(requested)))
+            : 1;
+          return {
+            id: part.id,
+            quantity,
+            rotations
+          };
+        }),
         sheets: [{
           width_mm: Number(options.width_mm ?? 600),
           height_mm: Number(options.height_mm ?? 400),
