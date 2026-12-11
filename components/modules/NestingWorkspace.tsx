@@ -68,7 +68,7 @@ export default function NestingWorkspace() {
   const [error, setError] = useState("");
 
   function addFiles(incoming: FileList | File[]) {
-    const accepted = Array.from(incoming).filter((file) => /\\.(dxf|svg)$/i.test(file.name));
+    const accepted = Array.from(incoming).filter((file) => /\.(dxf|svg)$/i.test(file.name));
     setFiles((current) => {
       const next = [...current];
       for (const file of accepted) {
@@ -223,8 +223,9 @@ export default function NestingWorkspace() {
     {error && <div role="alert" className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-[13px] text-rose-900"><TriangleAlert size={17} className="mt-0.5 shrink-0"/><span>{error}</span></div>}
 
     {response && !importBlocked && response.library && <>
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <div className="rounded-2xl border border-[var(--line)] bg-white p-4"><div className="text-[12px] text-slate-500">Parts imported</div><div className="mt-1 text-[26px] font-semibold tabular-nums">{response.library.parts.length}</div></div>
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+        <div className="rounded-2xl border border-[var(--line)] bg-white p-4"><div className="text-[12px] text-slate-500">Part types</div><div className="mt-1 text-[26px] font-semibold tabular-nums">{response.library.parts.length}</div></div>
+        <div className="rounded-2xl border border-[var(--line)] bg-white p-4"><div className="text-[12px] text-slate-500">Requested copies</div><div className="mt-1 text-[26px] font-semibold tabular-nums">{metrics?.requested_parts ?? "—"}</div></div>
         <div className="rounded-2xl border border-[var(--line)] bg-white p-4"><div className="text-[12px] text-slate-500">Parts placed</div><div className="mt-1 text-[26px] font-semibold tabular-nums">{metrics?.placed_parts ?? finalResult?.layout.placements.length ?? 0}</div></div>
         <div className="rounded-2xl border border-[var(--line)] bg-white p-4"><div className="text-[12px] text-slate-500">Sheets used</div><div className="mt-1 text-[26px] font-semibold tabular-nums">{metrics?.sheets_used ?? finalResult?.layout.sheets.length ?? 0}</div></div>
         <div className="rounded-2xl border border-[var(--line)] bg-white p-4"><div className="text-[12px] text-slate-500">Material utilization</div><div className="mt-1 text-[26px] font-semibold tabular-nums">{metrics ? `${(metrics.utilization * 100).toFixed(1)}%` : "—"}</div></div>
