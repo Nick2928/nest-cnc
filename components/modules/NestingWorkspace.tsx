@@ -109,7 +109,8 @@ export default function NestingWorkspace() {
         spacing_mm: spacing,
         edge_spacing_mm: edgeSpacing,
         seconds,
-        rotation
+        rotation,
+        quantities: Object.fromEntries(files.map((file) => [file.name, quantities[fileKey(file)] ?? 1]))
       }, setProgress);
       setResponse(result);
       if (result.importError) setError(result.importError);
