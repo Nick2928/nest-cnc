@@ -25,3 +25,7 @@ NEST CNC includes SVGnest as a second, experimental local nesting engine so the 
 ## Comparison protocol
 
 Run the same source files and quantities with Nestbolt and SVGnest using identical sheet dimensions, part gap, edge margin, rotation settings and maximum sheets. Record requested/placed copies, sheets used, material utilization, runtime, skipped shapes and independent collision-validation results. Keep Nestbolt as the default until SVGnest demonstrates better results on the corpus.
+
+## Third-party licenses
+
+The SVGnest controller is MIT-licensed. Its bundled Clipper.js code is under Boost Software License 1.0, and the embedded JSBN code carries Tom Wu's separate permissive notice. Full texts are retained beside the engine assets: `public/engine/svgnest/LICENSE.txt`, `CLIPPER-BSL-1.0.txt`, and `JSBN-LICENSE.txt`. Preserve all three notices when redistributing the experimental engine.
