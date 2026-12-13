@@ -132,7 +132,7 @@ export default function NestingWorkspace({ initialFiles = [] }: { initialFiles?:
   const [files, setFiles] = useState<File[]>(() => [...initialFiles]);
   const [quantities, setQuantities] = useState<Record<string, number>>(() => Object.fromEntries(initialFiles.map((file) => [fileKey(file), 1])));
   const [importReport, setImportReport] = useState<NestResponse | null>(null);
-  const [importing, setImporting] = useState(false);
+  const [importing, setImporting] = useState(initialFiles.length > 0);
   const [draggingFiles, setDraggingFiles] = useState(false);
   const importGenerationRef = useRef(0);
   const [width, setWidth] = useState(600);
@@ -183,6 +183,27 @@ export default function NestingWorkspace({ initialFiles = [] }: { initialFiles?:
       if (svgNestPreviewUrl) URL.revokeObjectURL(svgNestPreviewUrl);
     };
   }, [svgNestPreviewUrl]);
+
+  useEffect(() => {
+    if (initialFiles.length === 0) return;
+    const generation = ++importGenerationRef.current;
+    void runNestbolt<NestResponse>("inspect", initialFiles)
+      .then((inspected) => {
+        if (generation !== importGenerationRef.current) return;
+        setImportReport(inspected);
+        if (inspected.importError) setError(inspected.importError);
+      })
+      .catch((cause: unknown) => {
+        if (generation !== importGenerationRef.current) return;
+        setError(cause instanceof Error ? cause.message : String(cause));
+      })
+      .finally(() => {
+        if (generation === importGenerationRef.current) setImporting(false);
+      });
+    return () => {
+      if (generation === importGenerationRef.current) importGenerationRef.current += 1;
+    };
+  }, [initialFiles]);
 
   async function inspectDrawings(nextFiles: File[]) {
     const generation = ++importGenerationRef.current;
