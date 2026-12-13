@@ -69,7 +69,7 @@ assert.match(svg, /ARTWORK|#ff0000/i, "SVG export should retain the score artwor
 const anchored = JSON.parse(glue.nest(
   JSON.stringify(library),
   JSON.stringify({ ...request, placement_anchor: "bottom-right" }),
-  1,
+  5,
   2,
   false,
   0,
@@ -86,7 +86,7 @@ const keepRequest = {
 const kept = JSON.parse(glue.nest(
   JSON.stringify(library),
   JSON.stringify(keepRequest),
-  3,
+  5,
   3,
   false,
   0,
