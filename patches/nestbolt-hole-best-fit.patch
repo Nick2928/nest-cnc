@@ -66,3 +66,80 @@ diff --git a/crates/core/src/holes.rs b/crates/core/src/holes.rs
                      if rider == host || area(&job.parts[rider]) >= hole_area {
                          continue;
                      }
+
+@@ -579,5 +599,53 @@
+         let clock = Clock::new(crate::clock::Timing::Wall, 10.0);
+         let grouped = group(&job, &clock, 0.0, 0).unwrap();
+         assert!(grouped.riders_placed > 0);
+     }
++
++    #[test]
++    fn tight_holes_are_filled_before_roomy_openings() {
++        use nestbolt_validator::{
++            Units,
++            job::{Margins, Rotations, Stock},
++        };
++
++        fn square(x: f64, y: f64, width: f64, height: f64) -> Vec<[f64; 2]> {
++            vec![
++                [x, y],
++                [x + width, y],
++                [x + width, y + height],
++                [x, y + height],
++            ]
++        }
++
++        fn part(
++            id: &str,
++            outer: Vec<[f64; 2]>,
++            holes: Vec<Vec<[f64; 2]>>,
++        ) -> Part {
++            Part {
++                id: id.into(),
++                quantity: 1,
++                geometry: vec![nestbolt_validator::Polygon { outer, holes }],
++                rotations: Rotations::List { degrees: vec![0.0] },
++                allow_mirror: false,
++                priority: 1.0,
++            }
++        }
++
++        // The large frame appears first in source order and has a roomy 90x90
++        // opening. The later ring has a tight 16x16 opening for the 12x12 rider.
++        let job = Job {
++            version: 1,
++            name: "best-fit hole ordering regression".into(),
++            units: Units::Mm,
++            parts: vec![
++                part("large-frame", square(0.0, 0.0, 100.0, 100.0),
++                    vec![square(5.0, 5.0, 90.0, 90.0)]),
++                part("small-ring", square(0.0, 0.0, 40.0, 40.0),
++                    vec![square(12.0, 12.0, 16.0, 16.0)]),
++                part("small-rider", square(0.0, 0.0, 12.0, 12.0), vec![]),
++            ],
++            stocks: vec![Stock {
++                id: "sheet".into(),
++                width: 150.0,
++                height: 110.0,
++                count: Some(1),
++                margins: Margins::default(),
++                outline: vec![],
++                defects: vec![],
++            }],
++            clearance: 0.4,
++            edge_clearance: 0.4,
++            mode: Mode::All,
++        };
++
++        let clock = Clock::new(crate::clock::Timing::Wall, 10.0);
++        let grouped = group(&job, &clock, 10.0, 0).unwrap();
++
++        assert_eq!(grouped.riders_placed, 1);
++        assert!(
++            grouped.members.iter().any(|member| {
++                member.host == 1 && member.riders.iter().any(|rider| rider.part == 2)
++            }),
++            "the small rider must be reserved for the tight ring hole, not consumed by the earlier roomy frame"
++        );
++    }
+ }
