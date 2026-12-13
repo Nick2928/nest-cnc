@@ -7,6 +7,7 @@ export interface SvgNestOptions {
   seconds: number;
   rotations: "quarter" | "step15" | "free" | "fixed";
   quantities: Record<string, number>;
+  partQuantities?: Record<string, number>;
   useHoles?: boolean;
   exploreConcave?: boolean;
 }
@@ -81,7 +82,7 @@ export function buildSvgNestDocument(
     }
 
     const sourceFile = fileForPart(part.source);
-    const requested = sourceFile ? Number(options.quantities[sourceFile] ?? 1) : 1;
+    const requested = Number(options.partQuantities?.[part.id] ?? (sourceFile ? options.quantities[sourceFile] ?? 1 : 1));
     const quantity = Number.isFinite(requested)
       ? Math.max(1, Math.min(1000, Math.floor(requested)))
       : 1;
