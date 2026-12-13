@@ -44,6 +44,24 @@ if [ "$ACTUAL_COMMIT" != "$NESTBOLT_COMMIT" ]; then
   exit 1
 fi
 
+# Apply our small upstream customization after the pinned checkout. The marker
+# makes this safe when CI restores a cached, already-patched source directory.
+PATCH_FILE="$ROOT/patches/nestbolt-hole-best-fit.patch"
+PATCH_MARKER="fn tight_holes_are_filled_before_roomy_openings"
+if [ ! -s "$PATCH_FILE" ]; then
+  echo "The NEST CNC Nestbolt patch is missing: $PATCH_FILE" >&2
+  exit 1
+fi
+if grep -Fq "$PATCH_MARKER" "$SOURCE_DIR/crates/core/src/holes.rs"; then
+  echo "NEST CNC best-fit hole nesting patch is already applied."
+else
+  git -C "$SOURCE_DIR" apply --check "$PATCH_FILE"
+  git -C "$SOURCE_DIR" apply "$PATCH_FILE"
+fi
+
+echo "Running the tight-hole-first regression test..."
+cargo +"$RUST_TOOLCHAIN" test --locked -p nestbolt-core holes::tests::tight_holes_are_filled_before_roomy_openings
+
 echo "Building Nestbolt $NESTBOLT_TAG ($NESTBOLT_COMMIT) for WebAssembly..."
 (
   cd "$SOURCE_DIR"
