@@ -104,7 +104,7 @@ function Field({
   </label>;
 }
 
-export default function NestingWorkspace() {
+export default function NestingWorkspace({ initialFiles = [] }: { initialFiles?: File[] }) {
   const [files, setFiles] = useState<File[]>([]);
   const [quantities, setQuantities] = useState<Record<string, number>>({});
   const [width, setWidth] = useState(600);
@@ -172,6 +172,22 @@ export default function NestingWorkspace() {
     clearResults();
     setError("");
   }
+
+  useEffect(() => {
+    if (!initialFiles.length) return;
+    setFiles((current) => {
+      const next = [...current];
+      for (const file of initialFiles) {
+        if (!next.some((item) => fileKey(item) === fileKey(file))) next.push(file);
+      }
+      return next;
+    });
+    setQuantities((current) => {
+      const next = { ...current };
+      for (const file of initialFiles) next[fileKey(file)] ??= 1;
+      return next;
+    });
+  }, [initialFiles]);
 
   function removeFile(file: File) {
     setFiles((current) => current.filter((item) => fileKey(item) !== fileKey(file)));
