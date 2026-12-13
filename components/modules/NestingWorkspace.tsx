@@ -134,21 +134,22 @@ export default function NestingWorkspace() {
     setProgress(null);
     setCurrentSheetId(null);
     setSvgNestResult(null);
+    updateSvgNestPreview(undefined);
     setSvgNestProgress(null);
     setSvgNestSheetIndex(0);
   }
 
+  function updateSvgNestPreview(svg: string | undefined) {
+    setSvgNestPreviewUrl(svg
+      ? URL.createObjectURL(new Blob([svg], { type: "image/svg+xml;charset=utf-8" }))
+      : null);
+  }
+
   useEffect(() => {
-    const svg = svgNestResult?.sheets[svgNestSheetIndex];
-    if (!svg) {
-      setSvgNestPreviewUrl(null);
-      return;
-    }
-    const blob = new Blob([svg], { type: "image/svg+xml;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    setSvgNestPreviewUrl(url);
-    return () => URL.revokeObjectURL(url);
-  }, [svgNestResult, svgNestSheetIndex]);
+    return () => {
+      if (svgNestPreviewUrl) URL.revokeObjectURL(svgNestPreviewUrl);
+    };
+  }, [svgNestPreviewUrl]);
 
   function addFiles(incoming: FileList | File[]) {
     const accepted = Array.from(incoming).filter((file) => /\.(dxf|svg)$/i.test(file.name));
@@ -202,6 +203,7 @@ export default function NestingWorkspace() {
         if (result.importError) setError(result.importError);
       } else {
         setSvgNestResult(null);
+        updateSvgNestPreview(undefined);
         setSvgNestProgress(null);
         setSvgNestSheetIndex(0);
 
@@ -239,6 +241,7 @@ export default function NestingWorkspace() {
         }, setSvgNestProgress);
 
         setSvgNestResult(result);
+        updateSvgNestPreview(result.sheets[0]);
         if (result.placed < result.total) {
           setError("SVGnest placed " + result.placed + " of " + result.total + " requested copies. The remaining parts did not fit within the configured sheet limit.");
         }
@@ -336,7 +339,7 @@ export default function NestingWorkspace() {
         </button>)}
       </div>}
       {engineMode === "svgnest" && svgNestResult && svgNestResult.sheets.length > 1 && <div className="mb-3 flex flex-wrap gap-2">
-        {svgNestResult.sheets.map((sheet, index) => <button key={index} onClick={() => setSvgNestSheetIndex(index)} className={"rounded-lg border px-3 py-1.5 text-[13px] font-semibold transition " + (svgNestSheetIndex === index ? "border-orange-300 bg-orange-50 text-orange-800" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50")}>
+        {svgNestResult.sheets.map((sheet, index) => <button key={index} onClick={() => { setSvgNestSheetIndex(index); updateSvgNestPreview(svgNestResult.sheets[index]); }} className={"rounded-lg border px-3 py-1.5 text-[13px] font-semibold transition " + (svgNestSheetIndex === index ? "border-orange-300 bg-orange-50 text-orange-800" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50")}>
           Sheet {index + 1}
         </button>)}
       </div>}
@@ -397,13 +400,13 @@ export default function NestingWorkspace() {
         <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-amber-950">
           <TriangleAlert size={16} className="mt-0.5 shrink-0"/>
           <div className="text-[13px] leading-relaxed">
-            <strong>Experimental result — not independently validated.</strong> SVGnest's own placement score is shown here; run the same drawing through Nestbolt's validator and inspect the CAM toolpaths before cutting.
+            <strong>Experimental result — not independently validated.</strong> SVGnest placement score is shown here; run the same drawing through the Nestbolt validator and inspect the CAM toolpaths before cutting.
           </div>
         </div>
       </div>}
       {response?.result && svgNestResult && <section className="mt-4 rounded-xl border border-slate-200 bg-white p-4">
         <h3 className="text-[14px] font-semibold text-slate-800">Engine comparison</h3>
-        <p className="mt-1 text-[12px] text-slate-500">Both runs use the current files and settings. SVGnest's reported efficiency uses its own scoring; compare placement counts and layouts as well as percentages.</p>
+        <p className="mt-1 text-[12px] text-slate-500">Both runs use the current files and settings. SVGnest-reported efficiency uses its own scoring; compare placement counts and layouts as well as percentages.</p>
         <div className="mt-3 grid grid-cols-2 gap-3">
           <div className="rounded-lg bg-slate-50 p-3">
             <div className="text-[12px] font-semibold text-slate-700">Nestbolt</div>
