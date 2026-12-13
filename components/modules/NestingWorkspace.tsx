@@ -26,7 +26,8 @@ function SheetPreview({
   sheetId,
   width,
   height,
-  edgeMargin
+  edgeMargin,
+  imported
 }: {
   parts: NestLibraryPart[];
   layout: NestLayout | null;
@@ -34,6 +35,7 @@ function SheetPreview({
   width: number;
   height: number;
   edgeMargin: number;
+  imported: boolean;
 }) {
   const byId = useMemo(() => new Map(parts.map((part, index) => [part.id, { part, color: palette[index % palette.length] }])), [parts]);
   const placements = layout && sheetId
@@ -85,6 +87,9 @@ function SheetPreview({
             })}
             {parts.length > 6 && <span className="self-center text-[12px] text-slate-500">+{parts.length - 6} more</span>}
           </div>
+        </> : imported ? <>
+          <p className="mt-3 text-[18px] font-semibold text-slate-700">No closed parts detected</p>
+          <p className="mt-1.5 text-[14px] leading-relaxed text-slate-600">The file was read, but no closed cut contours were found. Check open contours and layers in DXF Doctor.</p>
         </> : <>
           <p className="mt-3 text-[18px] font-semibold text-slate-700">Room for your next project</p>
           <p className="mt-1.5 text-[15px] leading-relaxed text-slate-600">Add drawings above to inspect geometry, then arrange parts on a sheet.</p>
@@ -438,7 +443,9 @@ export default function NestingWorkspace({ initialFiles = [] }: { initialFiles?:
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[12px]">
         <div className="flex items-center gap-2 text-slate-500">
           {importing ? <><LoaderCircle size={14} className="animate-spin text-orange-600"/> Reading drawing geometry…</> :
-            importReport?.library ? <><CheckCircle2 size={14} className="text-emerald-600"/> {importReport.library.parts.length} closed part(s) detected · ready to nest</> :
+            (importReport?.library?.parts.length ?? 0) > 0 ? <><CheckCircle2 size={14} className="text-emerald-600"/> {importReport?.library?.parts.length} closed part(s) detected · ready to nest</> :
+            importReport?.library ? <><TriangleAlert size={14} className="text-amber-600"/> No closed parts detected · check DXF Doctor</> :
+            importReport?.importError ? "Import needs attention." :
             files.length === 0 ? "No drawings selected yet." : "Waiting for import…"}
         </div>
         {files.length > 0 && <span className="text-slate-500">{requestedCopies.toLocaleString("en-US")} requested copies · up to {maxSheets} sheets</span>}
@@ -487,7 +494,7 @@ export default function NestingWorkspace({ initialFiles = [] }: { initialFiles?:
           </div>
         </div>
       ) : (
-        <SheetPreview parts={response?.library?.parts ?? importReport?.library?.parts ?? []} layout={engineMode === "nestbolt" ? previewLayout : null} sheetId={previewSheet} width={width} height={height} edgeMargin={edgeSpacing}/>
+        <SheetPreview parts={response?.library?.parts ?? importReport?.library?.parts ?? []} layout={engineMode === "nestbolt" ? previewLayout : null} sheetId={previewSheet} width={width} height={height} edgeMargin={edgeSpacing} imported={Boolean(importReport)}/>
       )}
 
       <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-[13px] text-slate-600">
