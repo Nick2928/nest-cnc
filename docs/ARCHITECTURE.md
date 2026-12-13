@@ -9,10 +9,11 @@
 
 ## Local CAD engine
 
-The Nesting and DXF Doctor workspaces use the pinned Nestbolt v0.3.0 Rust/WebAssembly engine. The source is fetched at a fixed commit and compiled into `public/engine/` during the application build. The browser loads the WASM inside a module Web Worker.
+The Nesting, DXF Viewer and DXF Doctor workspaces use the pinned Nestbolt v0.3.0 Rust/WebAssembly engine. The source is fetched at a fixed commit and compiled into `public/engine/` during the application build. The browser loads the WASM inside a module Web Worker.
 
 - File bytes are decoded in the Worker.
 - DXF/SVG inspection and import happen in WASM.
+- The DXF Viewer renders imported part contours locally in SVG, with part selection, dimensions, area, cut-length estimates, mm/in display, zoom and distance measurement.
 - Nesting search and layout validation happen in WASM.
 - Sheet previews are rendered by the browser from the returned local layout.
 - SVG/DXF exports are generated in the Worker and downloaded by the browser.
