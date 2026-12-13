@@ -387,7 +387,7 @@ export default function NestingWorkspace() {
             ["Requested", svgNestResult.total],
             ["Placed", svgNestResult.placed],
             ["Sheets used", svgNestResult.sheets.length],
-            ["Utilization", (svgNestResult.efficiency * 100).toFixed(1) + "%"]
+            ["Reported efficiency", (svgNestResult.efficiency * 100).toFixed(1) + "%"]
           ].map(([label, value]) => <div key={label} className="rounded-xl border border-slate-200 bg-white px-3 py-2.5">
             <div className="text-[12px] font-medium text-slate-600">{label}</div>
             <div className="mt-0.5 text-[19px] font-semibold tabular-nums text-slate-800">{value}</div>
@@ -402,7 +402,7 @@ export default function NestingWorkspace() {
       </div>}
       {response?.result && svgNestResult && <section className="mt-4 rounded-xl border border-slate-200 bg-white p-4">
         <h3 className="text-[14px] font-semibold text-slate-800">Engine comparison</h3>
-        <p className="mt-1 text-[12px] text-slate-500">Both runs use the current files and settings. Compare the measured result before choosing a production engine.</p>
+        <p className="mt-1 text-[12px] text-slate-500">Both runs use the current files and settings. SVGnest's reported efficiency uses its own scoring; compare placement counts and layouts as well as percentages.</p>
         <div className="mt-3 grid grid-cols-2 gap-3">
           <div className="rounded-lg bg-slate-50 p-3">
             <div className="text-[12px] font-semibold text-slate-700">Nestbolt</div>
@@ -412,7 +412,7 @@ export default function NestingWorkspace() {
           <div className="rounded-lg bg-orange-50/70 p-3">
             <div className="text-[12px] font-semibold text-orange-900">SVGnest</div>
             <div className="mt-1 text-[13px] text-orange-900">{svgNestResult.placed} placed · {svgNestResult.sheets.length} sheets</div>
-            <div className="text-[13px] font-semibold text-orange-950">{(svgNestResult.efficiency * 100).toFixed(1)}% utilization</div>
+            <div className="text-[13px] font-semibold text-orange-950">{(svgNestResult.efficiency * 100).toFixed(1)}% reported efficiency</div>
           </div>
         </div>
       </section>}
