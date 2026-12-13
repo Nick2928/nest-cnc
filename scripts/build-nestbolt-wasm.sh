@@ -60,7 +60,7 @@ else
 fi
 
 echo "Running the tight-hole-first regression test..."
-cargo +"$RUST_TOOLCHAIN" test --locked -p nestbolt-core holes::tests::tight_holes_are_filled_before_roomy_openings
+cargo +"$RUST_TOOLCHAIN" test --locked -p nestbolt-core --lib holes::tests::tight_holes_are_filled_before_roomy_openings
 
 echo "Building Nestbolt $NESTBOLT_TAG ($NESTBOLT_COMMIT) for WebAssembly..."
 (
