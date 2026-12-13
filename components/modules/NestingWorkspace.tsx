@@ -547,6 +547,52 @@ export default function NestingWorkspace({ initialFiles = [] }: { initialFiles?:
     }
   }
 
+  function exportPdfReport() {
+    if (!response?.library || !response.result) return;
+    const reportWindow = window.open("", "_blank");
+    if (!reportWindow) {
+      setError("Allow pop-ups to open the printable PDF report.");
+      return;
+    }
+
+    const layout = response.result.layout;
+    const library = response.library;
+    const metrics = response.result.validation.metrics;
+    const sheetsMarkup = layout.sheets.map((sheet, index) => {
+      const placements = layout.placements.filter((placement) => placement.sheet_id === sheet.id);
+      const placedMarkup = placements.map((placement) => {
+        const part = library.parts.find((item) => item.id === placement.part_id);
+        if (!part) return "";
+        const [x, y] = placement.transform.translation;
+        const degrees = placement.transform.rotation_radians * 180 / Math.PI;
+        const mirror = placement.transform.mirrored ? " scale(-1 1)" : "";
+        const color = palette[library.parts.findIndex((item) => item.id === part.id) % palette.length];
+        return `<g transform="translate(${x} ${y}) rotate(${degrees})${mirror}"><path d="${partPath(part)}" fill="${color}" fill-opacity=".82" fill-rule="evenodd" stroke="#344255" stroke-width="1.2"/></g>`;
+      }).join("");
+      const drawing = `<svg xmlns="http://www.w3.org/2000/svg" width="100%" viewBox="0 0 ${width} ${height}" role="img" aria-label="Sheet ${index + 1}"><rect width="${width}" height="${height}" fill="white" stroke="#cbd5e1" stroke-width="2"/><rect x="${edgeSpacing}" y="${edgeSpacing}" width="${Math.max(0, width - edgeSpacing * 2)}" height="${Math.max(0, height - edgeSpacing * 2)}" fill="none" stroke="#d69a53" stroke-width="1.2" stroke-dasharray="8 5"/><g transform="translate(0 ${height}) scale(1 -1)">${placedMarkup}</g></svg>`;
+      return `<section class="sheet-page"><div class="sheet-heading"><h2>Sheet ${index + 1}</h2><span>${placements.length} parts placed</span></div><div class="sheet-drawing">${drawing}</div></section>`;
+    }).join("");
+    const partsMarkup = library.parts.map((part, index) => {
+      const [minX, minY, maxX, maxY] = part.bounds_mm;
+      const placed = layout.placements.filter((placement) => placement.part_id === part.id).length;
+      return `<tr><td>Part ${index + 1}</td><td>${escapeHtml(part.source)}</td><td>${(maxX - minX).toFixed(1)} × ${(maxY - minY).toFixed(1)} mm</td><td>${Math.round(part.area_mm2).toLocaleString("en-US")} mm²</td><td>${partHoleCount(part)}</td><td>${placed}</td></tr>`;
+    }).join("");
+    const html = `<!doctype html><html><head><meta charset="utf-8"/><title>NEST CNC Nesting Report</title><style>
+      *{box-sizing:border-box}body{font:14px Arial,sans-serif;color:#1f2937;margin:24px}h1{font-size:26px;margin:0 0 6px}h2{font-size:18px;margin:0}.muted{color:#64748b}.brand{color:#ea580c;font-weight:700;letter-spacing:2px;font-size:11px}.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:22px 0}.metric{border:1px solid #e2e8f0;border-radius:9px;padding:12px}.metric b{display:block;font-size:21px;margin-top:5px}table{width:100%;border-collapse:collapse;margin:18px 0 24px;font-size:12px}th,td{border:1px solid #e2e8f0;padding:8px;text-align:left}th{background:#f8fafc}.sheet-page{page-break-before:always;margin-top:24px}.sheet-heading{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}.sheet-drawing{width:100%;border:1px solid #cbd5e1;padding:12px;background:#f8fafc}.sheet-drawing svg{max-height:240mm;object-fit:contain}.footer{border-top:1px solid #e2e8f0;padding-top:12px;color:#64748b;font-size:11px}@page{size:A4 landscape;margin:12mm}@media print{body{margin:0}.sheet-page{break-before:page}}
+    </style></head><body>
+      <div class="brand">NEST.CNC · PRODUCTION WORKSPACE</div><h1>Nesting job report</h1><div class="muted">${new Date().toLocaleString()} · ${width} × ${height} mm stock · ${response.result.elapsed_seconds.toFixed(2)} s search</div>
+      <div class="metrics"><div class="metric">Requested parts<b>${metrics?.requested_parts ?? layout.placements.length}</b></div><div class="metric">Placed parts<b>${metrics?.placed_parts ?? layout.placements.length}</b></div><div class="metric">Sheets used<b>${metrics?.sheets_used ?? layout.sheets.length}</b></div><div class="metric">Material utilization<b>${metrics ? (metrics.utilization * 100).toFixed(1) + "%" : "—"}</b></div></div>
+      <h2>Parts summary</h2><table><thead><tr><th>Part</th><th>Source file</th><th>Size</th><th>Area</th><th>Holes</th><th>Placed</th></tr></thead><tbody>${partsMarkup}</tbody></table>
+      ${sheetsMarkup}
+      <div class="footer">Generated locally by NEST.CNC. Verify CAM toolpaths, kerf and machine settings before cutting.</div>
+    </body></html>`;
+    reportWindow.document.open();
+    reportWindow.document.write(html);
+    reportWindow.document.close();
+    reportWindow.focus();
+    window.setTimeout(() => reportWindow.print(), 350);
+  }
+
   const finalResult = response?.result;
   const nestboltLayout = finalResult?.layout ?? progress?.layout ?? null;
   const previewLayout = engineMode === "nestbolt" ? nestboltLayout : null;
@@ -795,6 +841,19 @@ export default function NestingWorkspace({ initialFiles = [] }: { initialFiles?:
           Sheet {index + 1}
         </button>)}
       </div>}
+      {busy && engineMode === "nestbolt" && <section className="mb-3 rounded-xl border border-orange-100 bg-white px-4 py-3 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div className="text-[13px] font-semibold text-slate-800">Live nesting progress</div>
+            <div className="mt-0.5 text-[12px] text-slate-500">{inProgressPlaced} / {requestedCopies} placed · {inProgressSheets} sheet(s) · {progress?.elapsedSeconds.toFixed(1) ?? "0.0"} s</div>
+          </div>
+          <div className="text-[12px] font-semibold text-orange-700">{requestedCopies > 0 ? Math.round(inProgressPlaced / requestedCopies * 100) : 0}%</div>
+        </div>
+        <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-[var(--accent)] transition-all" style={{width: (requestedCopies > 0 ? Math.min(100, inProgressPlaced / requestedCopies * 100) : 0) + "%"}}/></div>
+        {progressGraphPoints && <svg viewBox="0 0 280 48" role="img" aria-label="Parts placed over time" className="mt-2 h-12 w-full overflow-visible">
+          <polyline points={progressGraphPoints} fill="none" stroke="#f97316" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/>
+        </svg>}
+      </section>}
       {engineMode === "svgnest" && svgNestResult && svgNestResult.sheets.length > 1 && <div className="mb-3 flex flex-wrap gap-2">
         {svgNestResult.sheets.map((sheet, index) => <button key={index} onClick={() => { setSvgNestSheetIndex(index); updateSvgNestPreview(svgNestResult.sheets[index]); }} className={"rounded-lg border px-3 py-1.5 text-[13px] font-semibold transition " + (svgNestSheetIndex === index ? "border-orange-300 bg-orange-50 text-orange-800" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50")}>
           Sheet {index + 1}
@@ -837,9 +896,10 @@ export default function NestingWorkspace({ initialFiles = [] }: { initialFiles?:
           <div className="text-[14px] font-semibold">{valid ? "Layout passed the engine validator" : "Layout validation found violations"}</div>
           <p className="mt-0.5 text-[13px] leading-relaxed">{valid ? "Search completed in " + finalResult.elapsed_seconds.toFixed(2) + " seconds. " + finalResult.parts_in_holes + " part(s) placed inside other parts' holes." : finalResult.validation.violations.map((item) => item.message).join(" ")}</p>
         </div>
-        {valid && <div className="flex shrink-0 gap-1.5">
+        {valid && <div className="flex flex-wrap shrink-0 gap-1.5">
           <button onClick={() => void exportFile("svg")} className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-white px-2 py-1.5 text-[12px] font-semibold hover:bg-emerald-100"><ArrowDownToLine size={12}/> SVG</button>
           <button onClick={() => void exportFile("dxf")} className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-white px-2 py-1.5 text-[12px] font-semibold hover:bg-emerald-100"><ArrowDownToLine size={12}/> DXF</button>
+          <button onClick={exportPdfReport} className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-white px-2 py-1.5 text-[12px] font-semibold hover:bg-emerald-100"><FileText size={12}/> PDF report</button>
         </div>}
       </div>}
       {engineMode === "svgnest" && svgNestResult && <div className="mt-4 space-y-3">
@@ -905,7 +965,9 @@ export default function NestingWorkspace({ initialFiles = [] }: { initialFiles?:
             {[
               { label: "1,000 × 600", width: 1000, height: 600 },
               { label: "2,500 × 1,250", width: 2500, height: 1250 },
-              { label: "3,000 × 1,500", width: 3000, height: 1500 }
+              { label: "3,000 × 1,500", width: 3000, height: 1500 },
+              { label: "4 × 8 ft", width: 1219.2, height: 2438.4 },
+              { label: "5 × 10 ft", width: 1524, height: 3048 }
             ].map((preset) => <button key={preset.label} onClick={() => { setWidth(preset.width); setHeight(preset.height); clearResults(); }} className={"rounded-lg border px-2.5 py-2 text-[13px] font-medium transition " + (width === preset.width && height === preset.height ? "border-orange-300 bg-orange-50 text-orange-800" : "border-slate-200 bg-white text-slate-600 hover:border-slate-300")}>
               {preset.label}
             </button>)}
@@ -936,8 +998,12 @@ export default function NestingWorkspace({ initialFiles = [] }: { initialFiles?:
             </select>
           </label>
           <div className="mt-3">
-            <Field label="Search time" value={seconds} onChange={(value) => { setSeconds(Math.min(300, Math.max(1, Math.floor(value || 1)))); clearResults(); }} min={1} max={300} suffix="sec"/>
-            <p className="mt-1.5 text-[13px] leading-relaxed text-slate-600">More time can improve the layout, depending on drawing complexity.</p>
+            <div className="mb-1.5 text-[13px] font-medium text-slate-600">Search budget</div>
+            <div className="grid grid-cols-3 gap-1.5">
+              {[{label:"Fast",seconds:5},{label:"Balanced",seconds:30},{label:"Max search",seconds:90}].map((preset) => <button key={preset.label} type="button" onClick={() => { setSeconds(preset.seconds); clearResults(); }} className={"rounded-lg border px-1.5 py-2 text-[11px] font-semibold transition " + (seconds === preset.seconds ? "border-orange-300 bg-orange-50 text-orange-800" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50")}>{preset.label}<span className="block mt-0.5 text-[10px] font-normal">{preset.seconds}s</span></button>)}
+            </div>
+            <div className="mt-2"><Field label="Custom search time" value={seconds} onChange={(value) => { setSeconds(Math.min(300, Math.max(1, Math.floor(value || 1)))); clearResults(); }} min={1} max={300} suffix="sec"/></div>
+            <p className="mt-1.5 text-[12px] leading-relaxed text-slate-500">These presets change the search time budget, not the nesting algorithm.</p>
           </div>
         </section>
 
