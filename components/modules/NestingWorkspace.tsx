@@ -116,6 +116,9 @@ export default function NestingWorkspace() {
   const [rotation, setRotation] = useState<"quarter" | "step15" | "free" | "fixed">("quarter");
   const [engineMode, setEngineMode] = useState<"nestbolt" | "svgnest">("nestbolt");
   const [response, setResponse] = useState<NestResponse | null>(null);
+  const [savedLayout, setSavedLayout] = useState<NestLayout | null>(null);
+  const [keepExistingPlacements, setKeepExistingPlacements] = useState(false);
+  const [placementAnchor, setPlacementAnchor] = useState<"none" | "bottom-left" | "bottom-right">("none");
   const [progress, setProgress] = useState<EngineProgress | null>(null);
   const [svgNestResult, setSvgNestResult] = useState<SvgNestResult | null>(null);
   const [svgNestProgress, setSvgNestProgress] = useState<SvgNestProgress | null>(null);
@@ -128,7 +131,10 @@ export default function NestingWorkspace() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  function clearResults() {
+  function clearResults(preserveLayout = true) {
+    if (preserveLayout && response?.result?.layout) {
+      setSavedLayout(response.result.layout);
+    }
     setResponse(null);
     setProgress(null);
     setCurrentSheetId(null);
@@ -174,11 +180,16 @@ export default function NestingWorkspace() {
       delete next[fileKey(file)];
       return next;
     });
-    clearResults();
+    clearResults(false);
+    setSavedLayout(null);
+    setKeepExistingPlacements(false);
   }
 
   async function run() {
     if (!files.length || busy) return;
+    const keepLayout = engineMode === "nestbolt" && keepExistingPlacements
+      ? savedLayout ?? response?.result?.layout ?? null
+      : null;
     setBusy(true);
     setError("");
     try {
@@ -194,9 +205,12 @@ export default function NestingWorkspace() {
           edge_spacing_mm: edgeSpacing,
           seconds,
           rotation,
-          quantities: Object.fromEntries(files.map((file) => [file.name, quantities[fileKey(file)] ?? 1]))
+          quantities: Object.fromEntries(files.map((file) => [file.name, quantities[fileKey(file)] ?? 1])),
+          ...(keepLayout ? { keep: keepLayout } : {}),
+          ...(placementAnchor !== "none" && !keepLayout ? { placement_anchor: placementAnchor } : {})
         }, setProgress);
         setResponse(result);
+        if (result.result?.layout) setSavedLayout(result.result.layout);
         setCurrentSheetId(result.result?.layout.sheets[0]?.id ?? null);
         if (result.importError) setError(result.importError);
       } else {
@@ -355,7 +369,7 @@ export default function NestingWorkspace() {
 
       <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-[13px] text-slate-600">
         <span className="flex items-center gap-1.5"><ShieldCheck size={13} className="text-emerald-600"/> All CAD processing runs locally in your browser.</span>
-        <span>Sheet limit: {maxSheets} · Edge margin: {edgeSpacing} mm · {engineMode === "nestbolt" ? "Nestbolt" : "SVGnest experimental"}</span>
+        <span>Sheet limit: {maxSheets} · Edge margin: {edgeSpacing} mm · {engineMode === "nestbolt" ? "Nestbolt v0.3.0" : "SVGnest experimental"}</span>
       </div>
 
       {engineMode === "nestbolt" && finalResult && <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -429,10 +443,10 @@ export default function NestingWorkspace() {
         <section className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
           <div className="mb-2 text-[13px] font-semibold text-slate-700">Nesting engine</div>
           <div className="grid grid-cols-2 gap-2">
-            <button onClick={() => setEngineMode("nestbolt")} className={"rounded-lg border px-2 py-2 text-[12px] font-semibold transition " + (engineMode === "nestbolt" ? "border-orange-300 bg-white text-orange-800 shadow-sm" : "border-slate-200 bg-transparent text-slate-600 hover:bg-white")}>Nestbolt</button>
+            <button onClick={() => setEngineMode("nestbolt")} className={"rounded-lg border px-2 py-2 text-[12px] font-semibold transition " + (engineMode === "nestbolt" ? "border-orange-300 bg-white text-orange-800 shadow-sm" : "border-slate-200 bg-transparent text-slate-600 hover:bg-white")}>Nestbolt v0.3.0</button>
             <button onClick={() => setEngineMode("svgnest")} className={"rounded-lg border px-2 py-2 text-[12px] font-semibold transition " + (engineMode === "svgnest" ? "border-orange-300 bg-white text-orange-800 shadow-sm" : "border-slate-200 bg-transparent text-slate-600 hover:bg-white")}>SVGnest · Experimental</button>
           </div>
-          <p className="mt-2 text-[11px] leading-relaxed text-slate-500">{engineMode === "nestbolt" ? "Default engine with an independent layout validator and SVG/DXF export." : "Experimental NFP + genetic algorithm. Same local DXF/SVG importer, SVG-only output, 250-copy limit."}</p>
+          <p className="mt-2 text-[11px] leading-relaxed text-slate-500">{engineMode === "nestbolt" ? "Nestbolt v0.3.0 with independent validation, rational DXF SPLINE import and artwork-preserving SVG export." : "Experimental NFP + genetic algorithm. Same local DXF/SVG importer, SVG-only output, 250-copy limit."}</p>
         </section>
         <section>
           <div className="mb-3 flex items-center gap-2 text-[15px] font-semibold text-slate-700"><Layers3 size={17} className="text-slate-600"/> Material sheet</div>
@@ -479,6 +493,41 @@ export default function NestingWorkspace() {
             <p className="mt-1.5 text-[13px] leading-relaxed text-slate-600">More time can improve the layout, depending on drawing complexity.</p>
           </div>
         </section>
+
+        {engineMode === "nestbolt" && <section className="border-t border-slate-100 pt-5">
+          <div className="mb-3 flex items-center gap-2 text-[15px] font-semibold text-slate-700"><Layers3 size={16} className="text-slate-600"/> v0.3 layout tools</div>
+          <label className="flex items-start gap-2.5 text-[13px] text-slate-700">
+            <input
+              type="checkbox"
+              checked={keepExistingPlacements}
+              disabled={!(savedLayout || response?.result?.layout)}
+              onChange={(event) => {
+                const checked = event.target.checked;
+                setKeepExistingPlacements(checked);
+                if (checked) setPlacementAnchor("none");
+              }}
+              className="mt-0.5 h-4 w-4 accent-orange-500"
+            />
+            <span>
+              <strong>Keep existing placements</strong>
+              <span className="mt-0.5 block text-[12px] leading-relaxed text-slate-500">Add drawings or increase quantities and run again. Existing parts stay fixed while new copies are nested around them.</span>
+            </span>
+          </label>
+          <label className="mt-3 block text-[13px] font-medium text-slate-700">Anchor completed layout
+            <select
+              value={placementAnchor}
+              disabled={keepExistingPlacements}
+              onChange={(event) => { setPlacementAnchor(event.target.value as typeof placementAnchor); clearResults(); }}
+              className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-[14px] font-medium text-slate-700 outline-none focus:border-orange-400 disabled:cursor-not-allowed disabled:bg-slate-100"
+            >
+              <option value="none">Best position (default)</option>
+              <option value="bottom-left">Bottom-left</option>
+              <option value="bottom-right">Bottom-right</option>
+            </select>
+          </label>
+          <p className="mt-1.5 text-[12px] leading-relaxed text-slate-500">Anchoring shifts a plain rectangular sheet after nesting. Imported outlines and sheets with defects remain in place. Keep mode and anchoring are mutually exclusive.</p>
+          <p className="mt-2 text-[12px] leading-relaxed text-slate-500">Supported SVG score lines, engraving, text and colours are preserved in SVG exports. The preview focuses on cut contours.</p>
+        </section>}
 
         {engineMode === "svgnest" && <section className="border-t border-slate-100 pt-5">
           <div className="mb-3 text-[15px] font-semibold text-slate-700">SVGnest options</div>
@@ -537,7 +586,7 @@ export default function NestingWorkspace() {
         {engineMode === "svgnest" && <p className="mb-2 text-[11px] leading-relaxed text-amber-800">Experimental run limit: 250 requested copies. SVGnest produces SVG only and does not run the independent Nestbolt validator.</p>}
         <button disabled={!files.length || busy || invalidQuantities || width < 10 || height < 10 || maxSheets < 1 || seconds < 1 || edgeSpacing < 0 || spacing < 0} onClick={() => void run()} className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent)] px-4 text-[15px] font-semibold text-white shadow-sm shadow-orange-200 transition hover:bg-orange-600 disabled:cursor-not-allowed disabled:opacity-50">
           {busy ? <LoaderCircle size={16} className="animate-spin"/> : <Play size={16}/>}
-          {busy ? (engineMode === "nestbolt" ? "Nestbolt is optimizing..." : "SVGnest is optimizing...") : (engineMode === "nestbolt" ? "Run Nestbolt" : "Run SVGnest")}
+          {busy ? (engineMode === "nestbolt" ? "Nestbolt is optimizing..." : "SVGnest is optimizing...") : (engineMode === "nestbolt" ? "Run Nestbolt v0.3.0" : "Run SVGnest")}
         </button>
         <div className="mt-2 text-center text-[12px] text-slate-600">
           {files.length ? requestedCopies.toLocaleString("en-US") + " requested file copies · up to " + maxSheets + " sheets" : "Add drawings to start a nesting job"}
