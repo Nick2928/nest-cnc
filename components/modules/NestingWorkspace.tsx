@@ -497,6 +497,7 @@ export default function NestingWorkspace({ initialFiles = [] }: { initialFiles?:
           seconds,
           rotations: rotation,
           quantities: Object.fromEntries(files.map((file) => [file.name, quantities[fileKey(file)] ?? 1])),
+          partQuantities,
           useHoles,
           exploreConcave
         }, setSvgNestProgress);
