@@ -173,8 +173,7 @@ function SheetPreview({
     {placements.length > 0 && <div className="absolute bottom-4 left-4 rounded-lg border border-slate-200 bg-white/95 px-3 py-1.5 text-[13px] font-semibold text-slate-600 shadow-sm">
       {placements.length} placed on this sheet
     </div>}
-    </div>
-  </>;
+  </div>;
 }
 
 function Field({
@@ -576,7 +575,6 @@ export default function NestingWorkspace({ initialFiles = [] }: { initialFiles?:
   const progressGraphPoints = useMemo(() => {
     if (progressSamples.length < 2) return "";
     const maxPlaced = Math.max(1, ...progressSamples.map((sample) => sample.placed));
-    const maxElapsed = Math.max(1, ...progressSamples.map((sample) => sample.elapsed));
     return progressSamples.map((sample, index) => {
       const x = (index / Math.max(1, progressSamples.length - 1)) * 280;
       const y = 42 - (sample.placed / maxPlaced) * 34;
@@ -1006,5 +1004,6 @@ export default function NestingWorkspace({ initialFiles = [] }: { initialFiles?:
         </div>
       </div>
     </aside>
-  </div>;
+  </div>
+  </>;
 }
