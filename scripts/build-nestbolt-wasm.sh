@@ -4,8 +4,8 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 RUST_TOOLCHAIN="1.98.1"
 WASM_BINDGEN_VERSION="0.2.129"
-NESTBOLT_TAG="v0.2.0"
-NESTBOLT_COMMIT="1c2a354ce6279005bf544276b306207e8ae1c18f"
+NESTBOLT_TAG="v0.3.0"
+NESTBOLT_COMMIT="d0220a474004586d8bb7a9daef9a7f23db79c74c"
 SOURCE_DIR="${NESTBOLT_SOURCE_DIR:-${RUNNER_TEMP:-${TMPDIR:-/tmp}}/nestbolt-${NESTBOLT_TAG}}"
 OUT_DIR="$ROOT/public/engine"
 
@@ -34,7 +34,7 @@ if [ ! -f "$SOURCE_DIR/Cargo.toml" ] || [ "$(git -C "$SOURCE_DIR" rev-parse HEAD
   git clone --filter=blob:none --depth 1 --no-checkout --branch "$NESTBOLT_TAG" --single-branch \
     https://github.com/skulitom/Nestbolt.git "$SOURCE_DIR"
   git -C "$SOURCE_DIR" sparse-checkout init --cone
-  git -C "$SOURCE_DIR" sparse-checkout set crates/core crates/wasm crates/validator crates/cli crates/mcp
+  git -C "$SOURCE_DIR" sparse-checkout set crates/core crates/wasm crates/validator crates/cli crates/mcp examples
   git -C "$SOURCE_DIR" checkout --detach "$NESTBOLT_COMMIT"
 fi
 
@@ -43,6 +43,24 @@ if [ "$ACTUAL_COMMIT" != "$NESTBOLT_COMMIT" ]; then
   echo "Unexpected Nestbolt revision: $ACTUAL_COMMIT" >&2
   exit 1
 fi
+
+# Apply our small upstream customization after the pinned checkout. The marker
+# makes this safe when CI restores a cached, already-patched source directory.
+PATCH_FILE="$ROOT/patches/nestbolt-hole-best-fit.patch"
+PATCH_MARKER="fn tight_holes_are_filled_before_roomy_openings"
+if [ ! -s "$PATCH_FILE" ]; then
+  echo "The NEST CNC Nestbolt patch is missing: $PATCH_FILE" >&2
+  exit 1
+fi
+if grep -Fq "$PATCH_MARKER" "$SOURCE_DIR/crates/core/src/holes.rs"; then
+  echo "NEST CNC best-fit hole nesting patch is already applied."
+else
+  git -C "$SOURCE_DIR" apply --check "$PATCH_FILE"
+  git -C "$SOURCE_DIR" apply "$PATCH_FILE"
+fi
+
+echo "Running the tight-hole-first regression test..."
+(cd "$SOURCE_DIR" && cargo +"$RUST_TOOLCHAIN" test --locked -p nestbolt-core --lib holes::tests::tight_holes_are_filled_before_roomy_openings)
 
 echo "Building Nestbolt $NESTBOLT_TAG ($NESTBOLT_COMMIT) for WebAssembly..."
 (
