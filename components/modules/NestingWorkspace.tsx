@@ -229,10 +229,8 @@ export default function NestingWorkspace() {
       return next;
     });
     clearResults();
-      }
     void inspectDrawings(nextFiles);
   }
-
   function clearFiles() {
     importGenerationRef.current += 1;
     setFiles([]);
