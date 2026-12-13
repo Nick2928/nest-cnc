@@ -71,7 +71,7 @@
 
 	var defaults = {
 		evalPath: isNode ? __dirname + '/eval.js' : null,
-		maxWorkers: isNode ? require('os').cpus().length : (navigator.hardwareConcurrency || 4),
+		maxWorkers: isNode ? require('os').cpus().length : Math.min(4, navigator.hardwareConcurrency || 4),
 		synchronous: true,
 		env: {},
 		envNamespace: 'env'
