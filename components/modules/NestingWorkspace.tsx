@@ -890,6 +890,15 @@ export default function NestingWorkspace({ initialFiles = [] }: { initialFiles?:
         </div>)}
       </div>}
 
+      {engineMode === "nestbolt" && finalResult && <section className="mt-3 rounded-xl border border-slate-200 bg-white p-3">
+        <div className="mb-2 text-[13px] font-semibold text-slate-700">Parts per sheet</div>
+        <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+          {finalResult.layout.sheets.map((sheet, index) => <div key={sheet.id} className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2 text-[12px]">
+            <span className="font-medium text-slate-600">Sheet {index + 1}</span>
+            <strong className="tabular-nums text-slate-800">{finalResult.layout.placements.filter((placement) => placement.sheet_id === sheet.id).length} parts</strong>
+          </div>)}
+        </div>
+      </section>}
       {engineMode === "nestbolt" && finalResult && <div className={"mt-3 flex items-start gap-2 rounded-xl border px-3 py-2.5 " + (valid ? "border-emerald-200 bg-emerald-50 text-emerald-900" : "border-rose-200 bg-rose-50 text-rose-900")}>
         {valid ? <CheckCircle2 size={16} className="mt-0.5 shrink-0"/> : <TriangleAlert size={16} className="mt-0.5 shrink-0"/>}
         <div className="min-w-0 flex-1">
