@@ -9,15 +9,18 @@
 
 ## Local CAD engine
 
-The Nesting and DXF Doctor workspaces use the pinned Nestbolt v0.2.0 Rust/WebAssembly engine. The source is fetched at a fixed commit and compiled into `public/engine/` during the application build. The browser loads the WASM inside a module Web Worker.
+The Nesting, DXF Viewer and DXF Doctor workspaces use the pinned Nestbolt v0.3.0 Rust/WebAssembly engine. The source is fetched at a fixed commit and compiled into `public/engine/` during the application build. The browser loads the WASM inside a module Web Worker.
 
 - File bytes are decoded in the Worker.
 - DXF/SVG inspection and import happen in WASM.
+- The DXF Viewer renders imported part contours locally in SVG, with part selection, dimensions, area, cut-length estimates, mm/in display, zoom and distance measurement.
 - Nesting search and layout validation happen in WASM.
 - Sheet previews are rendered by the browser from the returned local layout.
 - SVG/DXF exports are generated in the Worker and downloaded by the browser.
 
 The Next.js application does not upload CAD files, raw entities, polygons, import reports, or layout JSON to a cloud API.
+
+The browser integration exposes v0.3.0's keep-layout and bottom-corner placement-anchor options. SVG artwork, SVG score/engraving marks, and supported DXF contour artwork remain part of the original library and are carried into Nestbolt SVG exports.
 
 ## Trust boundary
 
@@ -31,4 +34,4 @@ Cloudflare Workers serves the Next.js application and static engine assets. The 
 
 ## Upgrade policy
 
-The engine source is pinned to Nestbolt v0.2.0, commit `1c2a354ce6279005bf544276b306207e8ae1c18f`. Upgrade only after running the local smoke tests plus a representative DXF/SVG shop-file corpus covering curves, blocks, units, holes, open contours, duplicates, large files, and exports.
+The engine source is pinned to Nestbolt v0.3.0, commit `d0220a474004586d8bb7a9daef9a7f23db79c74c`. Upgrade only after running the local smoke tests plus a representative DXF/SVG shop-file corpus covering rational splines, artwork, blocks, units, holes, open contours, duplicates, large files, fixed placements, and exports.
