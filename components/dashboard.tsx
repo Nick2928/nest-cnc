@@ -149,6 +149,7 @@ export default function Dashboard() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [notice, setNotice] = useState("");
+  const [handoffFiles, setHandoffFiles] = useState<File[]>([]);
   const info = moduleInfo[active];
 
   function action() {
@@ -178,7 +179,7 @@ export default function Dashboard() {
           {active !== "Nesting" && active !== "DXF Viewer" && active !== "DXF Doctor" && <button onClick={action} className="inline-flex h-10 items-center justify-center gap-2 self-start rounded-lg bg-[var(--accent)] px-4 text-[14px] font-semibold text-white shadow-sm shadow-orange-200 transition hover:bg-orange-600 sm:self-auto"><Plus size={15}/>{info.action}</button>}
         </div>
         {notice && <div className="mb-5 flex items-start justify-between gap-3 rounded-xl border border-orange-200 bg-orange-50 px-4 py-3 text-[15px] text-orange-900"><span>{notice}</span><button onClick={() => setNotice("")}><X size={14}/></button></div>}
-        {active === "Overview" ? <Overview onSelect={setActive}/> : active === "Nesting" ? <NestingWorkspace/> : active === "DXF Viewer" ? <DxfViewerWorkspace onOpenDoctor={() => setActive("DXF Doctor")} onQuote={() => setActive("Instant Quote")}/> : active === "DXF Doctor" ? <DxfDoctorWorkspace/> : <ModulePlaceholder active={active} onAction={action}/>}
+        {active === "Overview" ? <Overview onSelect={setActive}/> : active === "Nesting" ? <NestingWorkspace initialFiles={handoffFiles}/> : active === "DXF Viewer" ? <DxfViewerWorkspace onOpenDoctor={() => setActive("DXF Doctor")} onQuote={() => setActive("Instant Quote")} onNestParts={(file) => { setHandoffFiles([file]); setActive("Nesting"); }}/> : active === "DXF Doctor" ? <DxfDoctorWorkspace/> : <ModulePlaceholder active={active} onAction={action}/>}
         <footer className="mt-9 flex flex-col justify-between gap-2 border-t border-[var(--line)] pt-5 text-[13px] text-slate-600 sm:flex-row"><span>© 2026 NEST CNC. Built for modern fabrication teams.</span><span className="flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500"/> CAD processing stays on your device</span></footer>
       </div>
     </main>
