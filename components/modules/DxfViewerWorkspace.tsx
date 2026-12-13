@@ -428,7 +428,7 @@ export default function DxfViewerWorkspace({
 
       {activeReport?.report.units && (
         <p className="px-1 text-[12px] text-slate-500">
-          Import scale: {fmt(unitsPerDrawingUnit, 4)} mm per source unit. *Cut length is estimated from imported contour geometry; verify it in CAM before quoting or cutting.
+          Import scale: {fmt(unitsPerDrawingUnit, 4)} mm per source unit. *Cut length is estimated from imported contours. Part SVG export and Nesting handoff use polygonized contours, so curves may be approximated; keep the original DXF when exact source-entity fidelity is required.
         </p>
       )}
 
