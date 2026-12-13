@@ -1,0 +1,68 @@
+diff --git a/crates/core/src/holes.rs b/crates/core/src/holes.rs
+--- a/crates/core/src/holes.rs
++++ b/crates/core/src/holes.rs
+@@ -201,15 +201,35 @@ pub fn group(job: &Job, clock: &Clock, until: f64, seed: u64) -> Result<Grouped> {
+     let mut remaining: Vec<u32> = job.parts.iter().map(|p| p.quantity).collect();
+     // Item proxies per (host, rider) pair, keyed by the allowed relative set.
+     let mut items: HashMap<(usize, usize), Option<RiderItem>> = HashMap::new();
++    // NEST CNC best-fit hole pre-pass: reserve the tightest holes first so a
++    // roomy slot does not consume parts that could fill smaller ring holes.
+     let area = |p: &Part| {
+         let g = &p.geometry[0];
+         crate::curves::signed_area(&g.outer).abs()
+     };
+-    let mut order: Vec<usize> = (0..job.parts.len()).collect();
+-    order.sort_by(|&a, &b| area(&job.parts[b]).total_cmp(&area(&job.parts[a])));
++    let mut rider_order: Vec<usize> = (0..job.parts.len()).collect();
++    rider_order.sort_by(|&a, &b| area(&job.parts[b]).total_cmp(&area(&job.parts[a])));
++    let smallest_hole_area = |p: &Part| {
++        p.geometry[0]
++            .holes
++            .iter()
++            .map(|hole| crate::curves::signed_area(hole).abs())
++            .fold(f64::INFINITY, f64::min)
++    };
++    let mut host_order: Vec<usize> = (0..job.parts.len())
++        .filter(|&index| {
++            job.parts[index].geometry.len() == 1
++                && !job.parts[index].geometry[0].holes.is_empty()
++        })
++        .collect();
++    host_order.sort_by(|&a, &b| {
++        smallest_hole_area(&job.parts[a])
++            .total_cmp(&smallest_hole_area(&job.parts[b]))
++            .then_with(|| area(&job.parts[b]).total_cmp(&area(&job.parts[a])))
++            .then_with(|| a.cmp(&b))
++    });
+     let mut members = vec![];
+     let mut patterns: Vec<(usize, Vec<Rider>, u32)> = vec![];
+-    for &host in &order {
++    for &host in &host_order {
+         let part = &job.parts[host];
+-        if part.geometry.len() != 1 || part.geometry[0].holes.is_empty() {
+-            continue;
+-        }
+         // Fill one host copy at a time; identical consecutive patterns merge.
+@@ -237,7 +257,12 @@ pub fn group(job: &Job, clock: &Clock, until: f64, seed: u64) -> Result<Grouped> {
+                 continue;
+             }
+             let mut riders = vec![];
+-            for hole in &part.geometry[0].holes {
++            let mut holes: Vec<_> = part.geometry[0].holes.iter().collect();
++            holes.sort_by(|a, b| {
++                crate::curves::signed_area(a)
++                    .abs()
++                    .total_cmp(&crate::curves::signed_area(b).abs())
++            });
++            for hole in holes {
+                 let container = importer.import_container(&ExtContainer {
+                     id: 0,
+                     shape: shape(hole),
+@@ -248,7 +273,7 @@ pub fn group(job: &Job, clock: &Clock, until: f64, seed: u64) -> Result<Grouped> {
+                 let hole_area = crate::curves::signed_area(hole).abs();
+                 let mut layout = JLayout::new(container);
+-                for &rider in &order {
++                for &rider in &rider_order {
+                     if rider == host || area(&job.parts[rider]) >= hole_area {
+                         continue;
+                     }
