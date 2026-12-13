@@ -181,7 +181,7 @@
 			
 			binBounds = GeometryUtil.getPolygonBounds(binPolygon);
 						
-			if(config.spacing > 0){
+			if(config.edgeSpacing > 0){
 				var offsetBin = this.polygonOffset(binPolygon, -0.5*config.edgeSpacing);
 				if(offsetBin.length == 1){
 					// if the offset contains 0 or more than 1 path, something went wrong.
