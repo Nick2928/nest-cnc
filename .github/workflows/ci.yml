@@ -34,3 +34,4 @@ jobs:
       - run: npm run lint
       - run: npx @opennextjs/cloudflare build
       - run: npm run test:engine
+      - run: npm run test:svgnest
