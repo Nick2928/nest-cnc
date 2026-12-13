@@ -2,20 +2,22 @@
 
 import { useState } from "react";
 import DxfDoctorWorkspace from "@/components/modules/DxfDoctorWorkspace";
+import DxfViewerWorkspace from "@/components/modules/DxfViewerWorkspace";
 import NestingWorkspace from "@/components/modules/NestingWorkspace";
 import {
   Activity, ArrowDownRight, ArrowRight, ArrowUpRight, Bell, Boxes, ChevronDown,
-  CircleHelp, Clock3, Command, FileCheck2, FileCog, Gauge, LayoutDashboard,
+  CircleHelp, Clock3, Command, FileCheck2, FileCog, FileSearch, Gauge, LayoutDashboard,
   Menu, MoreHorizontal, Package, Plus, Search, Settings2, ShieldCheck, Sparkles,
   Wrench, X, Zap
 } from "lucide-react";
 
-type ModuleKey = "Overview" | "Nesting" | "DXF Doctor" | "Instant Quote" | "Orders" | "Materials" | "Analytics" | "Settings";
+type ModuleKey = "Overview" | "Nesting" | "DXF Viewer" | "DXF Doctor" | "Instant Quote" | "Orders" | "Materials" | "Analytics" | "Settings";
 
 const nav: { section: string; items: { label: ModuleKey; icon: typeof LayoutDashboard; tag?: string }[] }[] = [
   { section: "WORKSPACE", items: [
     { label: "Overview", icon: LayoutDashboard },
     { label: "Nesting", icon: Boxes, tag: "CORE" },
+    { label: "DXF Viewer", icon: FileSearch },
     { label: "DXF Doctor", icon: FileCog },
     { label: "Instant Quote", icon: Zap }
   ]},
@@ -30,6 +32,7 @@ const nav: { section: string; items: { label: ModuleKey; icon: typeof LayoutDash
 const moduleInfo: Record<ModuleKey, { eyebrow: string; title: string; description: string; action: string }> = {
   Overview: { eyebrow: "WORKSPACE / OVERVIEW", title: "Good afternoon.", description: "Here's what's happening across your CNC workflow.", action: "New project" },
   Nesting: { eyebrow: "WORKSPACE / PRODUCTION", title: "Nesting workspace", description: "Arrange parts on sheets and reduce material waste. CAD files stay on this device.", action: "Start nesting" },
+  "DXF Viewer": { eyebrow: "WORKSPACE / TOOLS", title: "DXF Viewer", description: "Open DXF drawings, inspect detected parts, and measure geometry directly in your browser.", action: "Open a DXF" },
   "DXF Doctor": { eyebrow: "WORKSPACE / TOOLS", title: "DXF Doctor", description: "Inspect drawing integrity, detect common CAD issues, and prepare files for production.", action: "Inspect a DXF" },
   "Instant Quote": { eyebrow: "WORKSPACE / SALES", title: "Instant Quote", description: "Build clear, consistent estimates from materials, machine time, and shop rates.", action: "Create quote" },
   Orders: { eyebrow: "MANAGEMENT / ORDERS", title: "Orders", description: "Track customer work from quote approval through production and delivery.", action: "Create order" },
@@ -113,7 +116,7 @@ function Overview({ onSelect }: { onSelect: (v: ModuleKey) => void }) {
       <section className="rounded-2xl border border-[var(--line)] bg-white p-5 sm:p-6">
         <div className="flex items-center justify-between"><div><h2 className="text-[17px] font-semibold">Quick actions</h2><p className="mt-1 text-[14px] text-slate-600">Jump straight into your work.</p></div><Sparkles size={17} className="text-orange-500"/></div>
         <div className="mt-6 space-y-2">
-          {[{t:"New nesting job",d:"Optimize sheet layout",i:Boxes,k:"Nesting" as ModuleKey},{t:"Diagnose a DXF",d:"Validate drawing geometry",i:FileCog,k:"DXF Doctor" as ModuleKey},{t:"Create a quote",d:"Estimate a new project",i:Zap,k:"Instant Quote" as ModuleKey},{t:"Add an order",d:"Track customer production",i:Package,k:"Orders" as ModuleKey}].map(x => <button key={x.t} onClick={() => onSelect(x.k)} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left hover:bg-slate-50"><span className="flex h-9 w-9 items-center justify-center rounded-lg bg-orange-50 text-orange-600"><x.i size={16}/></span><span className="min-w-0 flex-1"><span className="block text-[15px] font-semibold">{x.t}</span><span className="mt-1 block text-[13px] text-slate-600">{x.d}</span></span><ArrowRight size={14} className="text-slate-300"/></button>)}
+          {[{t:"New nesting job",d:"Optimize sheet layout",i:Boxes,k:"Nesting" as ModuleKey},{t:"View a DXF",d:"Open and measure drawing geometry",i:FileSearch,k:"DXF Viewer" as ModuleKey},{t:"Diagnose a DXF",d:"Validate drawing geometry",i:FileCog,k:"DXF Doctor" as ModuleKey},{t:"Create a quote",d:"Estimate a new project",i:Zap,k:"Instant Quote" as ModuleKey},{t:"Add an order",d:"Track customer production",i:Package,k:"Orders" as ModuleKey}].map(x => <button key={x.t} onClick={() => onSelect(x.k)} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left hover:bg-slate-50"><span className="flex h-9 w-9 items-center justify-center rounded-lg bg-orange-50 text-orange-600"><x.i size={16}/></span><span className="min-w-0 flex-1"><span className="block text-[15px] font-semibold">{x.t}</span><span className="mt-1 block text-[13px] text-slate-600">{x.d}</span></span><ArrowRight size={14} className="text-slate-300"/></button>)}
         </div>
       </section>
     </div>
@@ -126,7 +129,7 @@ function Overview({ onSelect }: { onSelect: (v: ModuleKey) => void }) {
 
 function ModulePlaceholder({ active, onAction }: { active: ModuleKey; onAction: () => void }) {
   const info = moduleInfo[active];
-  const Icon = active === "Nesting" ? Boxes : active === "DXF Doctor" ? FileCog : active === "Instant Quote" ? Zap : active === "Orders" ? Package : active === "Materials" ? FileCheck2 : active === "Analytics" ? Gauge : Settings2;
+  const Icon = active === "Nesting" ? Boxes : active === "DXF Viewer" ? FileSearch : active === "DXF Doctor" ? FileCog : active === "Instant Quote" ? Zap : active === "Orders" ? Package : active === "Materials" ? FileCheck2 : active === "Analytics" ? Gauge : Settings2;
   return <div className="rounded-2xl border border-[var(--line)] bg-white p-7 sm:p-10">
     <div className="mx-auto flex max-w-[540px] flex-col items-center py-12 text-center">
       <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-orange-50 text-orange-600"><Icon size={28}/></div>
@@ -172,10 +175,10 @@ export default function Dashboard() {
       <div className="mx-auto max-w-[1440px] px-4 py-7 sm:px-7 sm:py-9">
         <div className="mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div><div className="mb-2 text-[13px] font-bold tracking-[1.7px] text-orange-600">{info.eyebrow}</div><h1 className="text-[32px] font-semibold tracking-[-1px] sm:text-[38px]">{info.title}</h1><p className="mt-1.5 text-[15px] text-slate-600">{info.description}</p></div>
-          {active !== "Nesting" && active !== "DXF Doctor" && <button onClick={action} className="inline-flex h-10 items-center justify-center gap-2 self-start rounded-lg bg-[var(--accent)] px-4 text-[14px] font-semibold text-white shadow-sm shadow-orange-200 transition hover:bg-orange-600 sm:self-auto"><Plus size={15}/>{info.action}</button>}
+          {active !== "Nesting" && active !== "DXF Viewer" && active !== "DXF Doctor" && <button onClick={action} className="inline-flex h-10 items-center justify-center gap-2 self-start rounded-lg bg-[var(--accent)] px-4 text-[14px] font-semibold text-white shadow-sm shadow-orange-200 transition hover:bg-orange-600 sm:self-auto"><Plus size={15}/>{info.action}</button>}
         </div>
         {notice && <div className="mb-5 flex items-start justify-between gap-3 rounded-xl border border-orange-200 bg-orange-50 px-4 py-3 text-[15px] text-orange-900"><span>{notice}</span><button onClick={() => setNotice("")}><X size={14}/></button></div>}
-        {active === "Overview" ? <Overview onSelect={setActive}/> : active === "Nesting" ? <NestingWorkspace/> : active === "DXF Doctor" ? <DxfDoctorWorkspace/> : <ModulePlaceholder active={active} onAction={action}/>}
+        {active === "Overview" ? <Overview onSelect={setActive}/> : active === "Nesting" ? <NestingWorkspace/> : active === "DXF Viewer" ? <DxfViewerWorkspace onOpenDoctor={() => setActive("DXF Doctor")} onQuote={() => setActive("Instant Quote")}/> : active === "DXF Doctor" ? <DxfDoctorWorkspace/> : <ModulePlaceholder active={active} onAction={action}/>}
         <footer className="mt-9 flex flex-col justify-between gap-2 border-t border-[var(--line)] pt-5 text-[13px] text-slate-600 sm:flex-row"><span>© 2026 NEST CNC. Built for modern fabrication teams.</span><span className="flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500"/> CAD processing stays on your device</span></footer>
       </div>
     </main>
