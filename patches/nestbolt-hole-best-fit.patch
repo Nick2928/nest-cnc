@@ -58,7 +58,7 @@ diff --git a/crates/core/src/holes.rs b/crates/core/src/holes.rs
                  let container = importer.import_container(&ExtContainer {
                      id: 0,
                      shape: shape(hole),
-@@ -248,7 +272,7 @@ pub fn group(job: &Job, clock: &Clock, until: f64, seed: u64) -> Result<Grouped> {
+@@ -248,6 +272,6 @@ pub fn group(job: &Job, clock: &Clock, until: f64, seed: u64) -> Result<Grouped> {
                  let hole_area = crate::curves::signed_area(hole).abs();
                  let mut layout = JLayout::new(container);
 -                for &rider in &order {
@@ -67,7 +67,7 @@ diff --git a/crates/core/src/holes.rs b/crates/core/src/holes.rs
                          continue;
                      }
 
-@@ -579,6 +603,76 @@
+@@ -579,5 +603,75 @@
          let clock = Clock::new(crate::clock::Timing::Wall, 10.0);
          let grouped = group(&job, &clock, 0.0, 0).unwrap();
          assert!(grouped.riders_placed > 0);
