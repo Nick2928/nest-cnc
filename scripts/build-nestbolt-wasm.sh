@@ -4,8 +4,8 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 RUST_TOOLCHAIN="1.98.1"
 WASM_BINDGEN_VERSION="0.2.129"
-NESTBOLT_TAG="v0.2.0"
-NESTBOLT_COMMIT="1c2a354ce6279005bf544276b306207e8ae1c18f"
+NESTBOLT_TAG="v0.3.0"
+NESTBOLT_COMMIT="d0220a474004586d8bb7a9daef9a7f23db79c74c"
 SOURCE_DIR="${NESTBOLT_SOURCE_DIR:-${RUNNER_TEMP:-${TMPDIR:-/tmp}}/nestbolt-${NESTBOLT_TAG}}"
 OUT_DIR="$ROOT/public/engine"
 
@@ -34,7 +34,7 @@ if [ ! -f "$SOURCE_DIR/Cargo.toml" ] || [ "$(git -C "$SOURCE_DIR" rev-parse HEAD
   git clone --filter=blob:none --depth 1 --no-checkout --branch "$NESTBOLT_TAG" --single-branch \
     https://github.com/skulitom/Nestbolt.git "$SOURCE_DIR"
   git -C "$SOURCE_DIR" sparse-checkout init --cone
-  git -C "$SOURCE_DIR" sparse-checkout set crates/core crates/wasm crates/validator crates/cli crates/mcp
+  git -C "$SOURCE_DIR" sparse-checkout set crates/core crates/wasm crates/validator crates/cli crates/mcp examples
   git -C "$SOURCE_DIR" checkout --detach "$NESTBOLT_COMMIT"
 fi
 
