@@ -1,7 +1,7 @@
 diff --git a/crates/core/src/holes.rs b/crates/core/src/holes.rs
 --- a/crates/core/src/holes.rs
 +++ b/crates/core/src/holes.rs
-@@ -201,15 +201,35 @@ pub fn group(job: &Job, clock: &Clock, until: f64, seed: u64) -> Result<Grouped> {
+@@ -201,17 +201,35 @@ pub fn group(job: &Job, clock: &Clock, until: f64, seed: u64) -> Result<Grouped> {
      let mut remaining: Vec<u32> = job.parts.iter().map(|p| p.quantity).collect();
      // Item proxies per (host, rider) pair, keyed by the allowed relative set.
      let mut items: HashMap<(usize, usize), Option<RiderItem>> = HashMap::new();
@@ -43,7 +43,7 @@ diff --git a/crates/core/src/holes.rs b/crates/core/src/holes.rs
 -            continue;
 -        }
          // Fill one host copy at a time; identical consecutive patterns merge.
-@@ -237,7 +257,12 @@ pub fn group(job: &Job, clock: &Clock, until: f64, seed: u64) -> Result<Grouped> {
+@@ -237,7 +255,13 @@ pub fn group(job: &Job, clock: &Clock, until: f64, seed: u64) -> Result<Grouped> {
                  continue;
              }
              let mut riders = vec![];
@@ -58,7 +58,7 @@ diff --git a/crates/core/src/holes.rs b/crates/core/src/holes.rs
                  let container = importer.import_container(&ExtContainer {
                      id: 0,
                      shape: shape(hole),
-@@ -248,7 +273,7 @@ pub fn group(job: &Job, clock: &Clock, until: f64, seed: u64) -> Result<Grouped> {
+@@ -248,7 +272,7 @@ pub fn group(job: &Job, clock: &Clock, until: f64, seed: u64) -> Result<Grouped> {
                  let hole_area = crate::curves::signed_area(hole).abs();
                  let mut layout = JLayout::new(container);
 -                for &rider in &order {
@@ -67,7 +67,7 @@ diff --git a/crates/core/src/holes.rs b/crates/core/src/holes.rs
                          continue;
                      }
 
-@@ -579,5 +599,53 @@
+@@ -579,6 +603,76 @@
          let clock = Clock::new(crate::clock::Timing::Wall, 10.0);
          let grouped = group(&job, &clock, 0.0, 0).unwrap();
          assert!(grouped.riders_placed > 0);
