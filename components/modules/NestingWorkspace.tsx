@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowDownToLine, CheckCircle2, Circle, FileText, FileUp, Layers3, LoaderCircle, Maximize2, Minimize2, Play, Plus, RotateCw, Search, ShieldCheck, SlidersHorizontal, Trash2, TriangleAlert, X, ZoomIn, ZoomOut } from "lucide-react";
+import { ArrowDownToLine, CheckCircle2, Circle, FileText, FileUp, Layers3, LoaderCircle, Maximize2, Minimize2, Play, Plus, RotateCw, Search, ShieldCheck, SlidersHorizontal, TriangleAlert, X, ZoomIn, ZoomOut } from "lucide-react";
 import { runNestbolt, type EngineProgress, type NestLayout, type NestLibraryPart, type NestResponse } from "@/lib/nesting/engine-client";
 import { buildSvgNestDocument, runSvgNest, type SvgNestProgress, type SvgNestResult } from "@/lib/nesting/svg-nest-client";
 
@@ -243,18 +243,8 @@ export default function NestingWorkspace({ initialFiles = [] }: { initialFiles?:
   const [quickHeight, setQuickHeight] = useState(80);
   const [quickThickness, setQuickThickness] = useState(8);
   const [quickQuantity, setQuickQuantity] = useState(1);
+  const quickPartCounterRef = useRef(0);
   const [progressSamples, setProgressSamples] = useState<Array<{elapsed: number; placed: number; sheets: number}>>([]);
-
-  useEffect(() => {
-    const parts = response?.library?.parts ?? importReport?.library?.parts ?? [];
-    if (parts.length === 0) {
-      setActivePartId(null);
-      return;
-    }
-    if (!activePartId || !parts.some((part) => part.id === activePartId)) {
-      setActivePartId(parts[0].id);
-    }
-  }, [response?.library?.parts, importReport?.library?.parts, activePartId]);
 
   function clearResults(preserveLayout = true) {
     if (preserveLayout && response?.result?.layout) {
@@ -404,7 +394,8 @@ export default function NestingWorkspace({ initialFiles = [] }: { initialFiles?:
 <svg xmlns="http://www.w3.org/2000/svg" width="${drawingWidth}mm" height="${drawingHeight}mm" viewBox="0 0 ${drawingWidth} ${drawingHeight}">
   ${geometry}
 </svg>`;
-    const file = new File([svg], `quick-${quickPartType}-${Date.now()}.svg`, { type: "image/svg+xml" });
+    quickPartCounterRef.current += 1;
+    const file = new File([svg], `quick-${quickPartType}-${quickPartCounterRef.current}.svg`, { type: "image/svg+xml" });
     addFiles([file]);
     setQuantities((current) => ({ ...current, [fileKey(file)]: Math.max(1, Math.min(MAX_PART_QUANTITY, Math.floor(quickQuantity || 1))) }));
     setQuickAddOpen(false);
@@ -613,6 +604,7 @@ export default function NestingWorkspace({ initialFiles = [] }: { initialFiles?:
   const metrics = finalResult?.validation.metrics;
   const valid = finalResult?.validation.valid === true;
   const detectedParts = response?.library?.parts ?? importReport?.library?.parts ?? [];
+  const selectedPartId = selectedPartId && detectedParts.some((part) => part.id === selectedPartId) ? activePartId : detectedParts[0]?.id ?? null;
   const requestedCopies = detectedParts.reduce((sum, part) => {
     const sourceFile = files.find((file) => part.source.startsWith(`${file.name}#`));
     const defaultQuantity = sourceFile ? quantities[fileKey(sourceFile)] ?? 1 : 1;
@@ -793,7 +785,7 @@ export default function NestingWorkspace({ initialFiles = [] }: { initialFiles?:
             const sourceFile = files.find((file) => part.source.startsWith(`${file.name}#`));
             const defaultQuantity = sourceFile ? quantities[fileKey(sourceFile)] ?? 1 : 1;
             const partQuantity = partQuantities[part.id] ?? defaultQuantity;
-            return <div key={part.id} className={"min-w-0 rounded-lg border p-2 transition " + (activePartId === part.id ? "border-orange-300 bg-orange-50/70 shadow-sm" : "border-slate-100 bg-slate-50/70")}>
+            return <div key={part.id} className={"min-w-0 rounded-lg border p-2 transition " + (selectedPartId === part.id ? "border-orange-300 bg-orange-50/70 shadow-sm" : "border-slate-100 bg-slate-50/70")}>
               <button type="button" onClick={() => setActivePartId(part.id)} className="flex w-full min-w-0 items-center gap-2 text-left">
               <div className="flex h-11 w-12 shrink-0 items-center justify-center rounded-md bg-white p-1">
                 <svg viewBox={minX + " " + (-maxY) + " " + partWidth + " " + partHeight} className="h-full w-full" preserveAspectRatio="xMidYMid meet">
@@ -825,7 +817,7 @@ export default function NestingWorkspace({ initialFiles = [] }: { initialFiles?:
           })}
           {filteredParts.length === 0 && <p className="rounded-lg bg-slate-50 px-3 py-4 text-center text-[12px] text-slate-500">No parts match this filter.</p>}
           {activePartId && detectedParts.some((part) => part.id === activePartId) && (() => {
-            const selected = detectedParts.find((part) => part.id === activePartId)!;
+            const selected = detectedParts.find((part) => part.id === selectedPartId)!;
             const [x1, y1, x2, y2] = selected.bounds_mm;
             return <div className="rounded-lg border border-orange-100 bg-orange-50/50 p-3 text-[12px]">
               <div className="font-semibold text-slate-800">Selected part details</div>
@@ -903,7 +895,7 @@ export default function NestingWorkspace({ initialFiles = [] }: { initialFiles?:
           </div>
         </div>
       ) : (
-        <SheetPreview parts={response?.library?.parts ?? importReport?.library?.parts ?? []} layout={engineMode === "nestbolt" ? previewLayout : null} sheetId={previewSheet} width={width} height={height} edgeMargin={edgeSpacing} imported={Boolean(importReport)} selectedPartId={activePartId}/>
+        <SheetPreview parts={response?.library?.parts ?? importReport?.library?.parts ?? []} layout={engineMode === "nestbolt" ? previewLayout : null} sheetId={previewSheet} width={width} height={height} edgeMargin={edgeSpacing} imported={Boolean(importReport)} selectedPartId={selectedPartId}/>
       )}
 
       <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-[13px] text-slate-600">
