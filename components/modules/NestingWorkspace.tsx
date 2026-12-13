@@ -90,6 +90,7 @@ function SheetPreview({
 
   return <div className="relative flex min-h-[360px] min-w-0 flex-1 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-[#eef2f6] p-4 sm:p-7">
     <div className="pointer-events-none absolute inset-0 opacity-70" style={{ backgroundImage: "radial-gradient(#cbd5e1 0.8px, transparent 0.8px)", backgroundSize: "14px 14px" }}/>
+    <div className="pointer-events-none absolute left-1/2 top-3 z-[1] -translate-x-1/2 rounded-full bg-white/80 px-3 py-1 text-[11px] font-medium tabular-nums text-slate-500">{width.toLocaleString("en-US")} mm</div>
     <div className="absolute right-3 top-3 z-10 flex flex-wrap items-center gap-1 rounded-xl border border-slate-200 bg-white/95 p-1 shadow-sm">
       <button type="button" onClick={() => { setViewMode("parts"); setZoom(1); }} disabled={!canFitParts} title="Zoom to placed parts" className={"rounded-lg px-2.5 py-2 text-[12px] font-semibold transition " + (viewMode === "parts" && canFitParts ? "bg-orange-50 text-orange-800" : "text-slate-600 hover:bg-slate-100 disabled:opacity-40")}>Fit parts</button>
       <button type="button" onClick={() => { setViewMode("sheet"); setZoom(1); }} title="Show the whole material sheet" className={"rounded-lg px-2.5 py-2 text-[12px] font-semibold transition " + (viewMode === "sheet" || !canFitParts ? "bg-orange-50 text-orange-800" : "text-slate-600 hover:bg-slate-100")}>Fit sheet</button>
@@ -286,7 +287,12 @@ export default function NestingWorkspace({ initialFiles = [] }: { initialFiles?:
   }, [initialFiles]);
 
   function addFiles(incoming: FileList | File[]) {
-    const accepted = Array.from(incoming).filter((file) => /\.(dxf|svg)$/i.test(file.name));
+    const candidates = Array.from(incoming).filter((file) => /\.(dxf|svg)$/i.test(file.name));
+    const accepted = candidates.filter((file) => file.size <= 10 * 1024 * 1024);
+    if (accepted.length !== candidates.length) {
+      setError("Each DXF or SVG file must be 10 MB or smaller.");
+      if (accepted.length === 0) return;
+    }
     if (accepted.length === 0) {
       setError("Choose a DXF or SVG drawing to continue.");
       return;
@@ -464,71 +470,112 @@ export default function NestingWorkspace({ initialFiles = [] }: { initialFiles?:
   const metrics = finalResult?.validation.metrics;
   const valid = finalResult?.validation.valid === true;
   const requestedCopies = files.reduce((sum, file) => sum + (quantities[fileKey(file)] ?? 1), 0);
+  const detectedParts = response?.library?.parts ?? importReport?.library?.parts ?? [];
   const invalidQuantities = files.some((file) => {
     const quantity = quantities[fileKey(file)] ?? 1;
     return !Number.isInteger(quantity) || quantity < 1 || quantity > MAX_PART_QUANTITY;
   });
   const workspaceClass = expanded
-    ? "fixed inset-3 z-50 grid h-auto min-h-0 grid-cols-1 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl xl:grid-cols-[minmax(0,1fr)_380px]"
-    : "relative grid min-h-[680px] grid-cols-1 overflow-hidden rounded-2xl border border-[var(--line)] bg-white shadow-sm xl:h-[calc(100vh-245px)] xl:min-h-[580px] xl:grid-cols-[minmax(0,1fr)_380px]";
+    ? "fixed inset-3 z-50 grid h-auto min-h-0 grid-cols-1 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl xl:grid-cols-[minmax(280px,19.5%)_minmax(0,1fr)_minmax(340px,23.5%)]"
+    : "relative grid min-h-[680px] grid-cols-1 overflow-hidden rounded-2xl border border-[var(--line)] bg-white shadow-sm xl:h-[calc(100vh-225px)] xl:min-h-[620px] xl:grid-cols-[minmax(280px,19.5%)_minmax(0,1fr)_minmax(340px,23.5%)]";
 
-  return <div className="space-y-4">
-    <section
-      className={"rounded-2xl border bg-white p-4 shadow-sm transition " + (draggingFiles ? "border-orange-400 bg-orange-50/40" : "border-[var(--line)]")}
+  return <div className={workspaceClass}>
+    <aside
+      className={"flex min-h-[320px] min-w-0 flex-col border-b border-slate-200 bg-white transition xl:min-h-0 xl:border-b-0 xl:border-r " + (draggingFiles ? "bg-orange-50/30" : "")}
       onDragOver={(event) => { event.preventDefault(); setDraggingFiles(true); }}
       onDragLeave={(event) => { if (event.currentTarget === event.target) setDraggingFiles(false); }}
       onDrop={(event) => { event.preventDefault(); setDraggingFiles(false); addFiles(event.dataTransfer.files); }}
     >
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-3">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-orange-600"><FileUp size={19}/></span>
-          <div className="min-w-0">
-            <h2 className="text-[16px] font-semibold text-slate-800">Input drawings</h2>
-            <p className="mt-0.5 text-[13px] text-slate-500">Add DXF or SVG files, or drag them here. Geometry is read locally before nesting.</p>
+      <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+        <div className="flex items-center gap-2.5">
+          <h2 className="text-[18px] font-semibold text-slate-800">Parts</h2>
+          <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[12px] font-semibold tabular-nums text-slate-600">{detectedParts.length}</span>
+        </div>
+        <label title="Add DXF or SVG files" className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-slate-500 transition hover:bg-orange-50 hover:text-orange-700">
+          <input className="sr-only" type="file" accept=".dxf,.svg" multiple onChange={(event) => { if (event.target.files) addFiles(event.target.files); event.target.value = ""; }}/>
+          <FileUp size={19}/>
+        </label>
+      </div>
+
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
+        <label className={"flex min-h-[190px] cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed px-4 py-5 text-center transition " + (draggingFiles ? "border-orange-400 bg-orange-50" : "border-slate-300 bg-slate-50/40 hover:border-orange-300 hover:bg-orange-50/30")}>
+          <input className="sr-only" type="file" accept=".dxf,.svg" multiple onChange={(event) => { if (event.target.files) addFiles(event.target.files); event.target.value = ""; }}/>
+          <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-orange-50 text-orange-700"><FileUp size={23}/></span>
+          <strong className="mt-3 text-[15px] font-semibold text-slate-800">{files.length ? "Add more DXF or SVG" : "Add DXF or SVG"}</strong>
+          <span className="mt-1 text-[14px] text-slate-500">Drop files here</span>
+          <span className="mt-3 text-[11px] text-slate-400">Multiple files · up to 10 MB each</span>
+        </label>
+
+        <button type="button" onClick={() => {
+          const sampleSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="220mm" height="140mm" viewBox="0 0 220 140"><rect x="8" y="8" width="76" height="54" rx="7"/><path d="M105 12 H167 V68 H105 Z"/><circle cx="190" cy="40" r="24"/></svg>';
+          addFiles([new File([sampleSvg], "nest-cnc-sample.svg", { type: "image/svg+xml" })]);
+        }} className="flex w-full items-center justify-center gap-2 rounded-lg py-2 text-[13px] font-medium text-slate-500 transition hover:bg-slate-50 hover:text-orange-700">
+          <Layers3 size={15}/> Open sample
+        </button>
+
+        {files.length > 0 && <div className="space-y-2">
+          <div className="flex items-center justify-between">
+            <span className="text-[12px] font-semibold uppercase tracking-wide text-slate-500">Drawings</span>
+            <button type="button" onClick={clearFiles} className="text-[12px] font-medium text-slate-500 hover:text-rose-600">Clear all</button>
           </div>
-        </div>
-        <div className="flex items-center gap-2">
-          {files.length > 0 && <button onClick={clearFiles} className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-slate-200 px-3 text-[13px] font-semibold text-slate-600 hover:bg-slate-50"><Trash2 size={14}/> Clear</button>}
-          <label className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-lg bg-[var(--accent)] px-4 text-[14px] font-semibold text-white shadow-sm shadow-orange-200 transition hover:bg-orange-600">
-            <input className="sr-only" type="file" accept=".dxf,.svg" multiple onChange={(event) => { if (event.target.files) addFiles(event.target.files); event.target.value = ""; }}/>
-            <FileUp size={15}/> Add DXF / SVG
-          </label>
+          {files.map((file) => {
+            const key = fileKey(file);
+            const quantity = quantities[key] ?? 1;
+            return <div key={key} className="rounded-xl border border-slate-200 bg-white p-3">
+              <div className="flex min-w-0 items-start gap-2">
+                <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-600"><FileUp size={15}/></span>
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-[13px] font-semibold text-slate-700" title={file.name}>{file.name}</div>
+                  <div className="mt-0.5 text-[11px] text-slate-400">{(file.size / 1024).toFixed(1)} KB</div>
+                </div>
+                <button type="button" aria-label={"Remove " + file.name} onClick={() => removeFile(file)} className="rounded-md p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"><X size={14}/></button>
+              </div>
+              <label className="mt-2 flex items-center justify-between text-[12px] font-medium text-slate-500">
+                Copies
+                <input type="number" min={1} max={MAX_PART_QUANTITY} step={1} aria-label={"Quantity for " + file.name} value={quantity} onChange={(event) => {
+                  const raw = event.target.value;
+                  const value = raw === "" ? 0 : Math.min(MAX_PART_QUANTITY, Math.max(0, Math.floor(Number(raw))));
+                  setQuantities((current) => ({ ...current, [key]: value }));
+                  clearResults();
+                }} onBlur={() => setQuantities((current) => ({ ...current, [key]: Math.min(MAX_PART_QUANTITY, Math.max(1, current[key] || 1)) }))} className="h-8 w-20 rounded-md border border-slate-200 bg-white px-2 text-[13px] font-semibold text-slate-700 outline-none focus:border-orange-400"/>
+              </label>
+            </div>;
+          })}
+        </div>}
+
+        {detectedParts.length > 0 && <div className="space-y-2">
+          <div className="flex items-center justify-between">
+            <span className="text-[12px] font-semibold uppercase tracking-wide text-slate-500">Detected parts</span>
+            <span className="text-[11px] text-emerald-700">{detectedParts.length} ready</span>
+          </div>
+          {detectedParts.map((part, index) => {
+            const [minX, minY, maxX, maxY] = part.bounds_mm;
+            const partWidth = Math.max(1, maxX - minX);
+            const partHeight = Math.max(1, maxY - minY);
+            return <div key={part.id} className="flex min-w-0 items-center gap-2 rounded-lg border border-slate-100 bg-slate-50/70 p-2">
+              <div className="flex h-11 w-12 shrink-0 items-center justify-center rounded-md bg-white p-1">
+                <svg viewBox={minX + " " + (-maxY) + " " + partWidth + " " + partHeight} className="h-full w-full" preserveAspectRatio="xMidYMid meet">
+                  <g transform="scale(1 -1)"><path d={partPath(part)} fill={palette[index % palette.length]} fillRule="evenodd" stroke="#52677f" strokeWidth={Math.max(partWidth, partHeight) * 0.01}/></g>
+                </svg>
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-[12px] font-semibold text-slate-700">Part {index + 1}</div>
+                <div className="text-[11px] tabular-nums text-slate-500">{partWidth.toFixed(1)} × {partHeight.toFixed(1)} mm</div>
+                <div className="text-[11px] tabular-nums text-slate-400">{Math.round(part.area_mm2).toLocaleString("en-US")} mm²</div>
+              </div>
+            </div>;
+          })}
+        </div>}
+
+        <div className="rounded-lg bg-slate-50 px-3 py-2.5 text-[12px] text-slate-500">
+          {importing ? <span className="flex items-center gap-2"><LoaderCircle size={14} className="animate-spin text-orange-600"/> Reading drawing geometry…</span> :
+            detectedParts.length > 0 ? <span className="flex items-center gap-2 text-emerald-700"><CheckCircle2 size={14}/> Geometry imported and ready</span> :
+            importReport?.library ? <span className="flex items-center gap-2 text-amber-700"><TriangleAlert size={14}/> No closed parts detected</span> :
+            files.length === 0 ? "CAD files stay on this device." : "Waiting for import…"}
+          {error && <p role="alert" className="mt-2 break-words text-rose-700">{error}</p>}
         </div>
       </div>
-      {files.length > 0 && <div className="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
-        {files.map((file) => {
-          const key = fileKey(file);
-          const quantity = quantities[key] ?? 1;
-          return <div key={key} className="flex min-w-0 items-center gap-2 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2">
-            <div className="min-w-0 flex-1">
-              <div className="truncate text-[13px] font-semibold text-slate-700" title={file.name}>{file.name}</div>
-              <div className="mt-0.5 text-[11px] text-slate-500">{(file.size / 1024).toFixed(1)} KB</div>
-            </div>
-            <label className="w-[76px] shrink-0 text-[11px] font-medium text-slate-500">Qty
-              <input type="number" min={1} max={MAX_PART_QUANTITY} step={1} aria-label={"Quantity for " + file.name} value={quantity} onChange={(event) => {
-                const raw = event.target.value;
-                const value = raw === "" ? 0 : Math.min(MAX_PART_QUANTITY, Math.max(0, Math.floor(Number(raw))));
-                setQuantities((current) => ({ ...current, [key]: value }));
-                clearResults();
-              }} onBlur={() => setQuantities((current) => ({ ...current, [key]: Math.min(MAX_PART_QUANTITY, Math.max(1, current[key] || 1)) }))} className="mt-0.5 h-8 w-full rounded-md border border-slate-200 bg-white px-2 text-[13px] font-semibold text-slate-700 outline-none focus:border-orange-400"/>
-            </label>
-            <button aria-label={"Remove " + file.name} onClick={() => removeFile(file)} className="rounded-md p-1.5 text-slate-400 hover:bg-white hover:text-rose-600"><X size={14}/></button>
-          </div>;
-        })}
-      </div>}
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[12px]">
-        <div className="flex items-center gap-2 text-slate-500">
-          {importing ? <><LoaderCircle size={14} className="animate-spin text-orange-600"/> Reading drawing geometry…</> :
-            (importReport?.library?.parts.length ?? 0) > 0 ? <><CheckCircle2 size={14} className="text-emerald-600"/> {importReport?.library?.parts.length} closed part(s) detected · ready to nest</> :
-            importReport?.library ? <><TriangleAlert size={14} className="text-amber-600"/> No closed parts detected · check DXF Doctor</> :
-            importReport?.importError ? "Import needs attention." :
-            files.length === 0 ? "No drawings selected yet." : "Waiting for import…"}
-        </div>
-        {files.length > 0 && <span className="text-slate-500">{requestedCopies.toLocaleString("en-US")} requested copies · up to {maxSheets} sheets</span>}
-      </div>
-      {error && <div role="alert" className="mt-3 flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5 text-[13px] text-rose-900"><TriangleAlert size={14} className="mt-0.5 shrink-0"/><span>{error}</span></div>}
-    </section>
-    <div className={workspaceClass}>
+    </aside>
     <section className="flex min-h-[520px] min-w-0 flex-col bg-[#f7f9fb] p-4 sm:p-6 xl:min-h-0">
       <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
         <div>
@@ -763,6 +810,5 @@ export default function NestingWorkspace({ initialFiles = [] }: { initialFiles?:
         </div>
       </div>
     </aside>
-    </div>
   </div>;
 }
