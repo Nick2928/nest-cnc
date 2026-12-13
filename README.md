@@ -38,6 +38,7 @@ Useful commands:
 ```bash
 npm run build:engine
 npm run test:engine
+npm run test:svgnest
 npm run build
 ```
 
@@ -48,6 +49,8 @@ Run `npm run test:engine` after building the engine. It smoke-tests decoding, in
 NEST CNC currently pins [Nestbolt v0.2.0](https://github.com/skulitom/Nestbolt/tree/v0.2.0) at commit `1c2a354ce6279005bf544276b306207e8ae1c18f`. Do not update this pin casually: benchmark and shop-file regression tests must be run before an engine upgrade.
 
 The WASM build is generated with wasm-bindgen 0.2.129. The browser loads it from `/engine/` and executes it inside `public/engine/nestbolt-worker.js`. See [Nestbolt integration notes](docs/NESTBOLT_ENGINE.md).
+
+SVGnest is also vendored as an **experimental comparison engine** under `public/engine/svgnest/`. Its original browser controller runs in a same-origin iframe and its NFP calculations use nested Web Workers. SVGnest is not the default solver; it is limited to 250 requested part copies, SVG export only, and rejects rigid multi-component parts. See [SVGnest experiment notes](docs/SVGNEST_EXPERIMENT.md).
 
 ## Privacy boundary
 
