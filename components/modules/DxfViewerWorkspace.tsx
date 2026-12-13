@@ -2,7 +2,7 @@
 
 import { useMemo, useRef, useState, type MouseEvent } from "react";
 import {
-  AlertCircle, Check, Download, FilePlus2, FileUp, Maximize2,
+  AlertCircle, Check, ChevronDown, Download, FilePlus2, FileUp, Maximize2,
   Minus, Plus, Ruler, Scan, Trash2, X
 } from "lucide-react";
 import {
