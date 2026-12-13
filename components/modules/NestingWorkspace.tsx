@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowDownToLine, CheckCircle2, FileUp, Layers3, LoaderCircle, Maximize2, Minimize2, Play, RotateCw, ShieldCheck, SlidersHorizontal, Trash2, TriangleAlert, X, ZoomIn, ZoomOut } from "lucide-react";
+import { ArrowDownToLine, CheckCircle2, Circle, FileText, FileUp, Layers3, LoaderCircle, Maximize2, Minimize2, Play, Plus, RotateCw, Search, ShieldCheck, SlidersHorizontal, Trash2, TriangleAlert, X, ZoomIn, ZoomOut } from "lucide-react";
 import { runNestbolt, type EngineProgress, type NestLayout, type NestLibraryPart, type NestResponse } from "@/lib/nesting/engine-client";
 import { buildSvgNestDocument, runSvgNest, type SvgNestProgress, type SvgNestResult } from "@/lib/nesting/svg-nest-client";
 
@@ -18,6 +18,21 @@ function partPath(part: NestLibraryPart) {
   return polygons.flatMap((polygon) => [polygon.outer, ...(polygon.holes ?? [])])
     .map((ring) => ring.map(([x, y], index) => `${index === 0 ? "M" : "L"} ${x} ${y}`).join(" ") + " Z")
     .join(" ");
+}
+
+function partHoleCount(part: NestLibraryPart) {
+  const polygons = part.components?.length ? part.components : [part.polygon];
+  return polygons.reduce((total, polygon) => total + (polygon.holes?.length ?? 0), 0);
+}
+
+function escapeHtml(value: string) {
+  return value.replace(/[&<>"']/g, (character) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  })[character] ?? character);
 }
 
 function SheetPreview({
@@ -215,6 +230,27 @@ export default function NestingWorkspace({ initialFiles = [] }: { initialFiles?:
   const [expanded, setExpanded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [partSearch, setPartSearch] = useState("");
+  const [partFilter, setPartFilter] = useState<"all" | "holes" | "no-holes">("all");
+  const [activePartId, setActivePartId] = useState<string | null>(null);
+  const [quickAddOpen, setQuickAddOpen] = useState(false);
+  const [quickPartType, setQuickPartType] = useState<"rectangle" | "circle" | "l-bracket" | "u-channel" | "i-beam">("rectangle");
+  const [quickWidth, setQuickWidth] = useState(120);
+  const [quickHeight, setQuickHeight] = useState(80);
+  const [quickThickness, setQuickThickness] = useState(8);
+  const [quickQuantity, setQuickQuantity] = useState(1);
+  const [progressSamples, setProgressSamples] = useState<Array<{elapsed: number; placed: number; sheets: number}>>([]);
+
+  useEffect(() => {
+    const parts = response?.library?.parts ?? importReport?.library?.parts ?? [];
+    if (parts.length === 0) {
+      setActivePartId(null);
+      return;
+    }
+    if (!activePartId || !parts.some((part) => part.id === activePartId)) {
+      setActivePartId(parts[0].id);
+    }
+  }, [response?.library?.parts, importReport?.library?.parts, activePartId]);
 
   function clearResults(preserveLayout = true) {
     if (preserveLayout && response?.result?.layout) {
@@ -327,6 +363,42 @@ export default function NestingWorkspace({ initialFiles = [] }: { initialFiles?:
     setKeepExistingPlacements(false);
     void inspectDrawings(nextFiles);
   }
+  function addQuickPart() {
+    const widthMm = Math.max(10, Math.min(5000, quickWidth));
+    const heightMm = Math.max(10, Math.min(5000, quickHeight));
+    const thicknessMm = Math.max(1, Math.min(Math.min(widthMm, heightMm) / 2, quickThickness));
+    let geometry = "";
+
+    if (quickPartType === "circle") {
+      geometry = `<circle cx="${widthMm / 2}" cy="${widthMm / 2}" r="${widthMm / 2}"/>`;
+    } else {
+      let points: [number, number][];
+      if (quickPartType === "rectangle") {
+        points = [[0, 0], [widthMm, 0], [widthMm, heightMm], [0, heightMm]];
+      } else if (quickPartType === "l-bracket") {
+        points = [[0, 0], [widthMm, 0], [widthMm, thicknessMm], [thicknessMm, thicknessMm], [thicknessMm, heightMm], [0, heightMm]];
+      } else if (quickPartType === "u-channel") {
+        points = [[0, 0], [widthMm, 0], [widthMm, heightMm], [0, heightMm], [0, heightMm - thicknessMm], [widthMm - thicknessMm, heightMm - thicknessMm], [widthMm - thicknessMm, thicknessMm], [0, thicknessMm]];
+      } else {
+        const webLeft = (widthMm - thicknessMm) / 2;
+        const webRight = webLeft + thicknessMm;
+        points = [[0, 0], [widthMm, 0], [widthMm, thicknessMm], [webRight, thicknessMm], [webRight, heightMm - thicknessMm], [widthMm, heightMm - thicknessMm], [widthMm, heightMm], [0, heightMm], [0, heightMm - thicknessMm], [webLeft, heightMm - thicknessMm], [webLeft, thicknessMm], [0, thicknessMm]];
+      }
+      geometry = `<path d="M ${points.map(([x, y]) => `${x} ${y}`).join(" L ")} Z"/>`;
+    }
+
+    const drawingWidth = quickPartType === "circle" ? widthMm : widthMm;
+    const drawingHeight = quickPartType === "circle" ? widthMm : heightMm;
+    const svg = `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="${drawingWidth}mm" height="${drawingHeight}mm" viewBox="0 0 ${drawingWidth} ${drawingHeight}">
+  ${geometry}
+</svg>`;
+    const file = new File([svg], `quick-${quickPartType}-${Date.now()}.svg`, { type: "image/svg+xml" });
+    addFiles([file]);
+    setQuantities((current) => ({ ...current, [fileKey(file)]: Math.max(1, Math.min(MAX_PART_QUANTITY, Math.floor(quickQuantity || 1))) }));
+    setQuickAddOpen(false);
+  }
+
   function clearFiles() {
     importGenerationRef.current += 1;
     setFiles([]);
@@ -350,6 +422,7 @@ export default function NestingWorkspace({ initialFiles = [] }: { initialFiles?:
       if (engineMode === "nestbolt") {
         setResponse(null);
         setProgress(null);
+        setProgressSamples([]);
         const result = await runNestbolt<NestResponse>("nest", files, {
           width_mm: width,
           height_mm: height,
@@ -362,7 +435,16 @@ export default function NestingWorkspace({ initialFiles = [] }: { initialFiles?:
           quantities: Object.fromEntries(files.map((file) => [file.name, quantities[fileKey(file)] ?? 1])),
           ...(keepLayout ? { keep: keepLayout } : {}),
           ...(placementAnchor !== "none" && !keepLayout ? { placement_anchor: placementAnchor } : {})
-        }, setProgress);
+        }, (nextProgress) => {
+          setProgress(nextProgress);
+          setProgressSamples((current) => {
+            const previous = current[current.length - 1];
+            const placed = nextProgress.layout?.placements.length ?? previous?.placed ?? 0;
+            const sheets = nextProgress.layout?.sheets.length ?? previous?.sheets ?? 0;
+            if (previous && nextProgress.elapsedSeconds - previous.elapsed < 0.35 && previous.placed === placed && previous.sheets === sheets) return current;
+            return [...current, { elapsed: nextProgress.elapsedSeconds, placed, sheets }].slice(-32);
+          });
+        });
         setResponse(result);
         if (result.result?.layout) setSavedLayout(result.result.layout);
         setCurrentSheetId(result.result?.layout.sheets[0]?.id ?? null);
@@ -469,8 +551,17 @@ export default function NestingWorkspace({ initialFiles = [] }: { initialFiles?:
   const previewSheet = currentSheetId ?? previewLayout?.sheets[0]?.id ?? null;
   const metrics = finalResult?.validation.metrics;
   const valid = finalResult?.validation.valid === true;
-  const requestedCopies = files.reduce((sum, file) => sum + (quantities[fileKey(file)] ?? 1), 0);
   const detectedParts = response?.library?.parts ?? importReport?.library?.parts ?? [];
+  const requestedCopies = files.reduce((sum, file) => {
+    const partsInFile = detectedParts.filter((part) => part.source.startsWith(`${file.name}#`)).length;
+    return sum + partsInFile * (quantities[fileKey(file)] ?? 1);
+  }, 0);
+  const filteredParts = detectedParts.filter((part) => {
+    const holes = partHoleCount(part);
+    const matchesFilter = partFilter === "all" || (partFilter === "holes" ? holes > 0 : holes === 0);
+    const query = partSearch.trim().toLowerCase();
+    return matchesFilter && (!query || part.id.toLowerCase().includes(query) || part.source.toLowerCase().includes(query));
+  });
   const invalidQuantities = files.some((file) => {
     const quantity = quantities[fileKey(file)] ?? 1;
     return !Number.isInteger(quantity) || quantity < 1 || quantity > MAX_PART_QUANTITY;
