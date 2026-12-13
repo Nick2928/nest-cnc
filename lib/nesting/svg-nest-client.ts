@@ -176,6 +176,8 @@ export async function runSvgNest(
           jobId,
           svg,
           settings: {
+            widthMm: options.widthMm,
+            heightMm: options.heightMm,
             partSpacing: options.partSpacingMm,
             edgeSpacing: options.edgeSpacingMm,
             maxSheets: options.maxSheets,
