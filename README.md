@@ -13,12 +13,12 @@ A local-first CNC workflow platform for nesting, DXF diagnostics, quoting, and s
 
 - Next.js App Router, React, TypeScript, Tailwind CSS
 - Cloudflare Workers + OpenNext
-- Nestbolt v0.2.0 Rust/WebAssembly nesting engine
+- Nestbolt v0.3.0 Rust/WebAssembly nesting engine
 - Browser Web Workers for local CAD work
 
 ## Current capabilities
 
-- **Nesting:** import DXF/SVG, configure sheet dimensions, margins, part spacing, rotation rules and search time; run local nesting; validate the result; preview the sheet; export SVG/DXF.
+- **Nesting:** import DXF/SVG, configure sheet dimensions, part spacing, edge spacing, rotation rules and search time; run local nesting; validate the result; keep existing placements while adding parts; anchor a finished layout; preview the sheet; export SVG/DXF. Nestbolt v0.3.0 also preserves supported SVG artwork in exported sheets.
 - **DXF Doctor:** inspect DXF/SVG importability, open contours, unit declarations, importer warnings, repaired gaps and duplicate-segment cleanup.
 - Other SaaS modules are still UI foundations. Authentication, account persistence, order APIs, billing, and cloud business data are not wired yet.
 
@@ -46,7 +46,7 @@ Run `npm run test:engine` after building the engine. It smoke-tests decoding, in
 
 ## Nesting engine
 
-NEST CNC currently pins [Nestbolt v0.2.0](https://github.com/skulitom/Nestbolt/tree/v0.2.0) at commit `1c2a354ce6279005bf544276b306207e8ae1c18f`. Do not update this pin casually: benchmark and shop-file regression tests must be run before an engine upgrade.
+NEST CNC pins [Nestbolt v0.3.0](https://github.com/skulitom/Nestbolt/tree/v0.3.0) at commit `d0220a474004586d8bb7a9daef9a7f23db79c74c`. The integration uses its corrected part/edge spacing, rational DXF SPLINE import, artwork-preserving SVG export, fixed-placement nesting and placement anchors. The build applies the NEST CNC tight-hole-first regression patch on top of the pinned upstream source.
 
 The WASM build is generated with wasm-bindgen 0.2.129. The browser loads it from `/engine/` and executes it inside `public/engine/nestbolt-worker.js`. See [Nestbolt integration notes](docs/NESTBOLT_ENGINE.md).
 
