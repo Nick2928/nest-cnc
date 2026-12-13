@@ -17,7 +17,8 @@
     "cf-typegen": "wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts",
     "build:app": "next build",
     "build:engine": "bash scripts/build-nestbolt-wasm.sh",
-    "test:engine": "bash scripts/test-nestbolt-engine.sh"
+    "test:engine": "bash scripts/test-nestbolt-engine.sh",
+    "test:svgnest": "bash scripts/test-svgnest-engine.sh"
   },
   "dependencies": {
     "lucide-react": "^0.468.0",
