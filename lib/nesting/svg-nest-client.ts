@@ -148,10 +148,10 @@ export async function runSvgNest(
   return new Promise<SvgNestResult>((resolve, reject) => {
     let settled = false;
     let ready = false;
-    let timer: number | undefined;
+    const timer: { id?: number } = {};
 
     const cleanup = () => {
-      if (timer !== undefined) window.clearTimeout(timer);
+      if (timer.id !== undefined) window.clearTimeout(timer.id);
       window.removeEventListener("message", handleMessage);
       iframe.remove();
     };
@@ -215,7 +215,7 @@ export async function runSvgNest(
     };
 
     window.addEventListener("message", handleMessage);
-    timer = window.setTimeout(() => {
+    timer.id = window.setTimeout(() => {
       finish(() => reject(new Error("SVGnest exceeded its safety timeout. Try fewer parts or a shorter search time.")));
     }, timeoutMs);
 
