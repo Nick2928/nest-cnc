@@ -173,8 +173,8 @@ export default function Dashboard() {
           <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#d7e3ef] text-[14px] font-bold text-slate-700">NK</div>
         </div>
       </header>
-      <div className="mx-auto max-w-[1440px] px-4 py-7 sm:px-7 sm:py-9">
-        <div className="mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+      <div className={active === "Nesting" ? "mx-auto w-full max-w-none px-3 py-4 sm:px-4 sm:py-5" : "mx-auto max-w-[1440px] px-4 py-7 sm:px-7 sm:py-9"}>
+        <div className={active === "Nesting" ? "mb-4 flex flex-col justify-between gap-3 sm:flex-row sm:items-end" : "mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-end"}>
           <div><div className="mb-2 text-[13px] font-bold tracking-[1.7px] text-orange-600">{info.eyebrow}</div><h1 className="text-[32px] font-semibold tracking-[-1px] sm:text-[38px]">{info.title}</h1><p className="mt-1.5 text-[15px] text-slate-600">{info.description}</p></div>
           {active !== "Nesting" && active !== "DXF Viewer" && active !== "DXF Doctor" && <button onClick={action} className="inline-flex h-10 items-center justify-center gap-2 self-start rounded-lg bg-[var(--accent)] px-4 text-[14px] font-semibold text-white shadow-sm shadow-orange-200 transition hover:bg-orange-600 sm:self-auto"><Plus size={15}/>{info.action}</button>}
         </div>
