@@ -42,9 +42,10 @@ function SheetPreview({
     ? layout.placements.filter((placement) => placement.sheet_id === sheetId)
     : [];
 
-  return <div className="relative flex min-h-[360px] flex-1 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-[#eef2f6] p-4 sm:p-7">
+  return <div className="relative flex min-h-[360px] min-w-0 flex-1 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-[#eef2f6] p-4 sm:p-7">
     <div className="pointer-events-none absolute inset-0 opacity-70" style={{ backgroundImage: "radial-gradient(#cbd5e1 0.8px, transparent 0.8px)", backgroundSize: "14px 14px" }}/>
-    <svg viewBox={"0 0 " + width + " " + height} role="img" aria-label={"Sheet layout " + width + " by " + height + " millimetres"} className="relative block w-full" style={{ aspectRatio: width + " / " + height, maxHeight: "min(58vh, 640px)" }} preserveAspectRatio="xMidYMid meet">
+    <div className="absolute inset-4 flex min-h-0 min-w-0 items-center justify-center sm:inset-7">
+      <svg width="100%" height="100%" viewBox={"0 0 " + width + " " + height} role="img" aria-label={"Sheet layout " + width + " by " + height + " millimetres"} className="block h-full w-full min-h-0 min-w-0" preserveAspectRatio="xMidYMid meet">
       <rect x="0" y="0" width={width} height={height} fill="#fff" stroke="#cbd5e1" strokeWidth={Math.max(width, height) / 1000}/>
       {edgeMargin > 0 && edgeMargin * 2 < width && edgeMargin * 2 < height && <rect
         x={edgeMargin}
@@ -67,7 +68,8 @@ function SheetPreview({
           </g>;
         })}
       </g>
-    </svg>
+      </svg>
+    </div>
     {placements.length === 0 && <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-4">
       <div className={"max-w-[560px] rounded-2xl px-5 py-4 text-center shadow-sm backdrop-blur-sm " + (parts.length ? "bg-white/95" : "bg-white/90")}>
         <span className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl bg-slate-100 text-slate-600"><Layers3 size={22}/></span>
