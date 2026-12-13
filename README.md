@@ -19,6 +19,7 @@ A local-first CNC workflow platform for nesting, DXF diagnostics, quoting, and s
 ## Current capabilities
 
 - **Nesting:** import DXF/SVG, configure sheet dimensions, part spacing, edge spacing, rotation rules and search time; run local nesting; validate the result; keep existing placements while adding parts; anchor a finished layout; preview the sheet; export SVG/DXF. Nestbolt v0.3.0 also preserves supported SVG artwork in exported sheets.
+- **DXF Viewer:** open DXF files locally, detect closed parts and holes, inspect dimensions and area, switch mm/in, zoom, fit the drawing, and measure distances.
 - **DXF Doctor:** inspect DXF/SVG importability, open contours, unit declarations, importer warnings, repaired gaps and duplicate-segment cleanup.
 - Other SaaS modules are still UI foundations. Authentication, account persistence, order APIs, billing, and cloud business data are not wired yet.
 
