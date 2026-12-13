@@ -157,7 +157,7 @@ export default function Dashboard() {
   }
 
   return <div className="min-h-screen">
-    <Sidebar active={active} onSelect={(v) => { setActive(v); setNotice(""); }} open={menuOpen} onClose={() => setMenuOpen(false)}/>
+    <Sidebar active={active} onSelect={(v) => { setActive(v); setNotice(""); if (v !== "Nesting") setHandoffFiles([]); }} open={menuOpen} onClose={() => setMenuOpen(false)}/>
     <main className="min-h-screen lg:pl-[264px]">
       <header className="sticky top-0 z-20 flex h-[68px] items-center justify-between border-b border-[var(--line)] bg-white/90 px-4 backdrop-blur sm:px-7">
         <div className="flex min-w-0 items-center gap-3">
