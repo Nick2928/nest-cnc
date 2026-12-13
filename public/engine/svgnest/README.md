@@ -23,3 +23,9 @@ The original engine uses a genetic algorithm and NFP placement. Its useHoles and
 - Output is SVG only; direct DXF export is not implemented.
 - The experiment is capped at 250 requested part copies per run to limit browser resource use.
 - Real production files and layouts must be checked before cutting.
+
+## Third-party notices
+
+- SVGnest: MIT. See LICENSE.txt.
+- Clipper 6.1.3a: Boost Software License 1.0. See CLIPPER-BSL-1.0.txt. The copyright and license notice remains in util/clipper.js.
+- The bundled JSBN code: Tom Wu permissive license. See JSBN-LICENSE.txt. Its original attribution remains in util/clipper.js.
