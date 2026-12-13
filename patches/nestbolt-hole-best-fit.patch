@@ -113,7 +113,7 @@ diff --git a/crates/core/src/holes.rs b/crates/core/src/holes.rs
 +            parts: vec![
 +                part("large-frame", square(0.0, 0.0, 100.0, 100.0),
 +                    vec![square(5.0, 5.0, 90.0, 90.0)]),
-+                part("small-ring", square(0.0, 0.0, 40.0, 40.0),
++                part("small-ring", square(0.0, 0.0, 120.0, 105.0),
 +                    vec![square(12.0, 12.0, 16.0, 16.0)]),
 +                part("small-rider", square(0.0, 0.0, 12.0, 12.0), vec![]),
 +            ],
