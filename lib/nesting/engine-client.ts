@@ -23,6 +23,7 @@ export interface NestLibraryPart {
   bounds_mm: [number, number, number, number];
   polygon: NestPolygon;
   components?: NestPolygon[];
+  artwork?: Record<string, unknown>;
 }
 
 export interface NestLibrary {
@@ -73,6 +74,7 @@ export interface NestResult {
   repeatable: boolean;
   elapsed_seconds: number;
   parts_in_holes: number;
+  placement_anchor?: Array<{sheet_id: string; moved: boolean; dx_mm: number; dy_mm: number; reason?: string}>;
 }
 
 export interface NestJobOptions {
@@ -84,6 +86,8 @@ export interface NestJobOptions {
   seconds: number;
   rotation: "quarter" | "step15" | "free" | "fixed";
   quantities?: Record<string, number>;
+  keep?: NestLayout;
+  placement_anchor?: "bottom-left" | "bottom-right";
 }
 
 export interface NestResponse {
