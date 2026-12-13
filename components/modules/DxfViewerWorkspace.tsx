@@ -2,7 +2,7 @@
 
 import { useMemo, useRef, useState, type MouseEvent } from "react";
 import {
-  AlertCircle, Check, ChevronDown, Download, FilePlus2, FileUp, Maximize2,
+  AlertCircle, ArrowRight, Check, Download, FilePlus2, FileUp, Maximize2,
   Minus, Plus, Ruler, Scan, Trash2, X
 } from "lucide-react";
 import {
@@ -192,6 +192,7 @@ export default function DxfViewerWorkspace({
     setActivePartId("");
     setCenter(null);
     setZoom(1);
+    setBusy(false);
   }
 
   const allParts = report?.library?.parts ?? [];
@@ -302,7 +303,7 @@ export default function DxfViewerWorkspace({
               <button onClick={() => setUnit("in")} className={"h-full rounded-md px-2 text-[13px] font-bold " + (unit === "in" ? "bg-blue-50 text-blue-700" : "text-slate-500")}>in</button>
             </div>
             <button onClick={onQuote} className="h-9 rounded-lg border border-slate-200 px-3 text-[13px] font-semibold text-slate-700 hover:bg-slate-50">Quote</button>
-            <button onClick={nestSelectedParts} disabled={selectedCount === 0} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-blue-600 px-3 text-[13px] font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-40">Nest {selectedCount} part{selectedCount === 1 ? "" : "s"} <ChevronDown size={13}/></button>
+            <button onClick={nestSelectedParts} disabled={selectedCount === 0} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-blue-600 px-3 text-[13px] font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-40">Nest {selectedCount} part{selectedCount === 1 ? "" : "s"} <ArrowRight size={13}/></button>
           </div>
         </div>
 
