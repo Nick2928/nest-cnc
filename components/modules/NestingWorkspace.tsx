@@ -262,6 +262,7 @@ export default function NestingWorkspace({ initialFiles = [] }: { initialFiles?:
     }
     setResponse(null);
     setProgress(null);
+    setProgressSamples([]);
     setCurrentSheetId(null);
     setSvgNestResult(null);
     updateSvgNestPreview(undefined);
@@ -747,12 +748,12 @@ export default function NestingWorkspace({ initialFiles = [] }: { initialFiles?:
                 <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-600"><FileUp size={15}/></span>
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-[13px] font-semibold text-slate-700" title={file.name}>{file.name}</div>
-                  <div className="mt-0.5 text-[11px] text-slate-400">{(file.size / 1024).toFixed(1)} KB</div>
+                  <div className="mt-0.5 text-[11px] text-slate-400">{(file.size / 1024).toFixed(1)} KB · {detectedParts.filter((part) => part.source.startsWith(`${file.name}#`)).length} parts</div>
                 </div>
                 <button type="button" aria-label={"Remove " + file.name} onClick={() => removeFile(file)} className="rounded-md p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"><X size={14}/></button>
               </div>
               <div className="mt-2 flex items-end justify-between gap-2">
-                <label className="min-w-0 text-[12px] font-medium text-slate-500">Copies
+                <label className="min-w-0 text-[12px] font-medium text-slate-500">Default copies
                   <input type="number" min={1} max={MAX_PART_QUANTITY} step={1} aria-label={"Quantity for " + file.name} value={quantity} onChange={(event) => {
                     const raw = event.target.value;
                     const value = raw === "" ? 0 : Math.min(MAX_PART_QUANTITY, Math.max(0, Math.floor(Number(raw))));
@@ -1107,7 +1108,7 @@ export default function NestingWorkspace({ initialFiles = [] }: { initialFiles?:
           {busy ? (engineMode === "nestbolt" ? "Nestbolt is optimizing..." : "SVGnest is optimizing...") : (engineMode === "nestbolt" ? "Run Nestbolt" : "Run SVGnest")}
         </button>
         <div className="mt-2 text-center text-[12px] text-slate-600">
-          {files.length ? requestedCopies.toLocaleString("en-US") + " requested file copies · up to " + maxSheets + " sheets" : "Add drawings to start a nesting job"}
+          {files.length ? requestedCopies.toLocaleString("en-US") + " requested part copies · up to " + maxSheets + " sheets" : "Add drawings to start a nesting job"}
         </div>
       </div>
     </aside>
