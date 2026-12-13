@@ -325,7 +325,7 @@ export default function NestingWorkspace() {
             </select>
           </label>
           <div className="mt-3">
-            <Field label="Search time" value={seconds} onChange={(value) => { setSeconds(Math.min(300, Math.max(1, Math.floor(value || 1))); setResponse(null); }} min={1} max={300} suffix="sec"/>
+            <Field label="Search time" value={seconds} onChange={(value) => { setSeconds(Math.min(300, Math.max(1, Math.floor(value || 1)))); setResponse(null); }} min={1} max={300} suffix="sec"/>
             <p className="mt-1.5 text-[13px] leading-relaxed text-slate-600">More time can improve the layout, depending on drawing complexity.</p>
           </div>
         </section>
@@ -382,5 +382,4 @@ export default function NestingWorkspace() {
       </div>
     </aside>
   </div>;
-}
 }
