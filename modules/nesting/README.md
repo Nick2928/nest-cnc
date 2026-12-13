@@ -1,6 +1,6 @@
 # Nesting module
 
-The Nesting workspace uses the pinned Nestbolt v0.2.0 Rust/WebAssembly engine.
+The Nesting workspace uses the pinned Nestbolt v0.3.0 Rust/WebAssembly engine.
 
 Current first-pass workflow:
 - Read DXF/SVG files locally and transfer their bytes to a browser Web Worker.

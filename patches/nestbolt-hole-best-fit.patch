@@ -1,0 +1,144 @@
+diff --git a/crates/core/src/holes.rs b/crates/core/src/holes.rs
+--- a/crates/core/src/holes.rs
++++ b/crates/core/src/holes.rs
+@@ -201,17 +201,35 @@ pub fn group(job: &Job, clock: &Clock, until: f64, seed: u64) -> Result<Grouped> {
+     let mut remaining: Vec<u32> = job.parts.iter().map(|p| p.quantity).collect();
+     // Item proxies per (host, rider) pair, keyed by the allowed relative set.
+     let mut items: HashMap<(usize, usize), Option<RiderItem>> = HashMap::new();
++    // NEST CNC best-fit hole pre-pass: reserve the tightest holes first so a
++    // roomy slot does not consume parts that could fill smaller ring holes.
+     let area = |p: &Part| {
+         let g = &p.geometry[0];
+         crate::curves::signed_area(&g.outer).abs()
+     };
+-    let mut order: Vec<usize> = (0..job.parts.len()).collect();
+-    order.sort_by(|&a, &b| area(&job.parts[b]).total_cmp(&area(&job.parts[a])));
++    let mut rider_order: Vec<usize> = (0..job.parts.len()).collect();
++    rider_order.sort_by(|&a, &b| area(&job.parts[b]).total_cmp(&area(&job.parts[a])));
++    let smallest_hole_area = |p: &Part| {
++        p.geometry[0]
++            .holes
++            .iter()
++            .map(|hole| crate::curves::signed_area(hole).abs())
++            .fold(f64::INFINITY, f64::min)
++    };
++    let mut host_order: Vec<usize> = (0..job.parts.len())
++        .filter(|&index| {
++            job.parts[index].geometry.len() == 1
++                && !job.parts[index].geometry[0].holes.is_empty()
++        })
++        .collect();
++    host_order.sort_by(|&a, &b| {
++        smallest_hole_area(&job.parts[a])
++            .total_cmp(&smallest_hole_area(&job.parts[b]))
++            .then_with(|| area(&job.parts[b]).total_cmp(&area(&job.parts[a])))
++            .then_with(|| a.cmp(&b))
++    });
+     let mut members = vec![];
+     let mut patterns: Vec<(usize, Vec<Rider>, u32)> = vec![];
+-    for &host in &order {
++    for &host in &host_order {
+         let part = &job.parts[host];
+-        if part.geometry.len() != 1 || part.geometry[0].holes.is_empty() {
+-            continue;
+-        }
+         // Fill one host copy at a time; identical consecutive patterns merge.
+@@ -237,7 +255,13 @@ pub fn group(job: &Job, clock: &Clock, until: f64, seed: u64) -> Result<Grouped> {
+                 continue;
+             }
+             let mut riders = vec![];
+-            for hole in &part.geometry[0].holes {
++            let mut holes: Vec<_> = part.geometry[0].holes.iter().collect();
++            holes.sort_by(|a, b| {
++                crate::curves::signed_area(a)
++                    .abs()
++                    .total_cmp(&crate::curves::signed_area(b).abs())
++            });
++            for hole in holes {
+                 let container = importer.import_container(&ExtContainer {
+                     id: 0,
+                     shape: shape(hole),
+@@ -248,6 +272,6 @@ pub fn group(job: &Job, clock: &Clock, until: f64, seed: u64) -> Result<Grouped> {
+                 let hole_area = crate::curves::signed_area(hole).abs();
+                 let mut layout = JLayout::new(container);
+-                for &rider in &order {
++                for &rider in &rider_order {
+                     if rider == host || area(&job.parts[rider]) >= hole_area {
+                         continue;
+                     }
+@@ -579,5 +603,75 @@
+         let clock = Clock::new(crate::clock::Timing::Wall, 10.0);
+         let grouped = group(&job, &clock, 0.0, 0).unwrap();
+         assert!(grouped.riders_placed > 0);
+     }
++
++    #[test]
++    fn tight_holes_are_filled_before_roomy_openings() {
++        use nestbolt_validator::{
++            Units,
++            job::{Margins, Rotations, Stock},
++        };
++
++        fn square(x: f64, y: f64, width: f64, height: f64) -> Vec<[f64; 2]> {
++            vec![
++                [x, y],
++                [x + width, y],
++                [x + width, y + height],
++                [x, y + height],
++            ]
++        }
++
++        fn part(
++            id: &str,
++            outer: Vec<[f64; 2]>,
++            holes: Vec<Vec<[f64; 2]>>,
++        ) -> Part {
++            Part {
++                id: id.into(),
++                quantity: 1,
++                geometry: vec![nestbolt_validator::Polygon { outer, holes }],
++                rotations: Rotations::List { degrees: vec![0.0] },
++                allow_mirror: false,
++                priority: 1.0,
++            }
++        }
++
++        // The large frame appears first in source order and has a roomy 90x90
++        // opening. The later ring has a tight 16x16 opening for the 12x12 rider.
++        let job = Job {
++            version: 1,
++            name: "best-fit hole ordering regression".into(),
++            units: Units::Mm,
++            parts: vec![
++                part("large-frame", square(0.0, 0.0, 100.0, 100.0),
++                    vec![square(5.0, 5.0, 90.0, 90.0)]),
++                part("small-ring", square(0.0, 0.0, 120.0, 105.0),
++                    vec![square(12.0, 12.0, 16.0, 16.0)]),
++                part("small-rider", square(0.0, 0.0, 12.0, 12.0), vec![]),
++            ],
++            stocks: vec![Stock {
++                id: "sheet".into(),
++                width: 150.0,
++                height: 110.0,
++                count: Some(1),
++                margins: Margins::default(),
++                outline: vec![],
++                defects: vec![],
++            }],
++            clearance: 0.4,
++            edge_clearance: 0.4,
++            mode: Mode::All,
++        };
++
++        let clock = Clock::new(crate::clock::Timing::Wall, 10.0);
++        let grouped = group(&job, &clock, 10.0, 0).unwrap();
++
++        assert_eq!(grouped.riders_placed, 1);
++        assert!(
++            grouped.members.iter().any(|member| {
++                member.host == 1 && member.riders.iter().any(|rider| rider.part == 2)
++            }),
++            "the small rider must be reserved for the tight ring hole, not consumed by the earlier roomy frame"
++        );
++    }
+ }
