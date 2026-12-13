@@ -7,6 +7,7 @@ import { buildSvgNestDocument, runSvgNest, type SvgNestProgress, type SvgNestRes
 
 const palette = ["#e7a34f", "#6e9dbf", "#8db88a", "#c58eb6", "#d68f72", "#8e9bd0", "#b5a16f", "#75aaa8"];
 const MAX_PART_QUANTITY = 1000;
+const MAX_SHEETS = 100;
 
 function fileKey(file: File) {
   return `${file.name}-${file.size}-${file.lastModified}`;
