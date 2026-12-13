@@ -72,6 +72,24 @@ function formatArea(mm2: number, unit: UnitMode) {
   return fmt(unit === "mm" ? mm2 : mm2 / (25.4 * 25.4), 1) + " " + (unit === "mm" ? "mm²" : "in²");
 }
 
+function partsAsSvg(parts: NestLibraryPart[]) {
+  const bounds = boundsFor(parts);
+  const width = Math.max(1, bounds[2] - bounds[0]);
+  const height = Math.max(1, bounds[3] - bounds[1]);
+  const padding = Math.max(width, height) * 0.025;
+  const minX = bounds[0] - padding;
+  const minY = bounds[1] - padding;
+  const viewWidth = width + padding * 2;
+  const viewHeight = height + padding * 2;
+  const geometry = parts.flatMap((part) => polygonsFor(part).map((polygon) => (
+    '<path d="' + polygonPath(polygon) + '" fill="#000" fill-rule="evenodd"/>'
+  ))).join("");
+  return '<?xml version="1.0" encoding="UTF-8"?>' +
+    '<svg xmlns="http://www.w3.org/2000/svg" width="' + viewWidth + 'mm" height="' + viewHeight + 'mm" viewBox="' +
+    minX + " " + minY + " " + viewWidth + " " + viewHeight + '">' +
+    '<g transform="translate(0 ' + (bounds[1] + bounds[3]) + ') scale(1 -1)">' + geometry + '</g></svg>';
+}
+
 function belongsToFile(part: NestLibraryPart, fileName: string) {
   return part.source === fileName || part.source.startsWith(fileName + "#") || part.source.startsWith(fileName + ":");
 }
@@ -94,10 +112,12 @@ function PartThumbnail({ part, selected }: { part: NestLibraryPart; selected: bo
 
 export default function DxfViewerWorkspace({
   onOpenDoctor,
-  onQuote
+  onQuote,
+  onNestParts
 }: {
   onOpenDoctor: () => void;
   onQuote: () => void;
+  onNestParts: (file: File) => void;
 }) {
   const [files, setFiles] = useState<File[]>([]);
   const filesRef = useRef<File[]>([]);
@@ -148,9 +168,10 @@ export default function DxfViewerWorkspace({
       const result = await runNestbolt<NestResponse>("inspect", next);
       if (generation !== generationRef.current) return;
       setReport(result);
-      const imported = (result.library?.parts ?? []).filter((part) => belongsToFile(part, targetName));
+      const imported = result.library?.parts ?? [];
+      const currentFileParts = imported.filter((part) => belongsToFile(part, targetName));
       setSelectedPartIds(imported.map((part) => part.id));
-      setActivePartId(imported[0]?.id ?? "");
+      setActivePartId(currentFileParts[0]?.id ?? "");
       if (result.importError) setError(result.importError);
     } catch (cause) {
       if (generation !== generationRef.current) return;
@@ -212,15 +233,24 @@ export default function DxfViewerWorkspace({
     setMeasurePoints((current) => current.length >= 2 ? [[x, y]] : [...current, [x, y]]);
   }
 
-  function downloadOriginal(file: File) {
-    const url = URL.createObjectURL(file);
+  function downloadPartSvg(part: NestLibraryPart, index: number) {
+    const blob = new Blob([partsAsSvg([part])], { type: "image/svg+xml;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
     const anchor = document.createElement("a");
     anchor.href = url;
-    anchor.download = file.name;
+    anchor.download = "CNC-" + String(index + 1).padStart(3, "0") + ".svg";
     document.body.appendChild(anchor);
     anchor.click();
     anchor.remove();
     URL.revokeObjectURL(url);
+  }
+
+  function nestSelectedParts() {
+    const selected = parts.filter((part) => selectedPartIds.includes(part.id));
+    if (!selected.length) return;
+    const svg = partsAsSvg(selected);
+    const file = new File([svg], "selected-dxf-parts.svg", { type: "image/svg+xml" });
+    onNestParts(file);
   }
 
   function toggleMeasurement() {
@@ -272,6 +302,7 @@ export default function DxfViewerWorkspace({
               <button onClick={() => setUnit("in")} className={"h-full rounded-md px-2 text-[13px] font-bold " + (unit === "in" ? "bg-blue-50 text-blue-700" : "text-slate-500")}>in</button>
             </div>
             <button onClick={onQuote} className="h-9 rounded-lg border border-slate-200 px-3 text-[13px] font-semibold text-slate-700 hover:bg-slate-50">Quote</button>
+            <button onClick={nestSelectedParts} disabled={selectedCount === 0} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-blue-600 px-3 text-[13px] font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-40">Nest {selectedCount} part{selectedCount === 1 ? "" : "s"} <ChevronDown size={13}/></button>
           </div>
         </div>
 
@@ -312,7 +343,7 @@ export default function DxfViewerWorkspace({
                         <div className="mt-0.5 text-[13px] tabular-nums text-slate-500">{formatArea(part.area_mm2, unit)}</div>
                         <div className="mt-2 flex items-center gap-2">
                           <button onClick={() => focusPart(part)} className="inline-flex h-7 items-center gap-1 rounded-md border border-slate-200 px-2 text-[12px] font-semibold text-slate-600 hover:bg-slate-50"><Scan size={12}/> Open</button>
-                          <button onClick={() => { const source = files.find((file) => belongsToFile(part, file.name)); if (source) downloadOriginal(source); }} title="Download original DXF" className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-slate-200 text-slate-600 hover:bg-slate-50"><Download size={13}/></button>
+                          <button onClick={() => downloadPartSvg(part, index)} title="Download this part as SVG" className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-slate-200 text-slate-600 hover:bg-slate-50"><Download size={13}/></button>
                         </div>
                       </div>
                     </div>
