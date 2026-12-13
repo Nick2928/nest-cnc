@@ -84,7 +84,9 @@ self.onmessage = async (event) => {
         }],
         spacing_mm: Number(options.spacing_mm ?? 1),
         edge_spacing_mm: Number(options.edge_spacing_mm ?? 1),
-        mode: "all"
+        mode: "all",
+        ...(options.keep ? { keep: options.keep } : {}),
+        ...(options.placement_anchor ? { placement_anchor: options.placement_anchor } : {})
       };
 
       const result = JSON.parse(nest(
