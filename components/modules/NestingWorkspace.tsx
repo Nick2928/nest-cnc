@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowDownToLine, CheckCircle2, FileUp, Layers3, LoaderCircle, Maximize2, Minimize2, Play, RotateCw, ShieldCheck, SlidersHorizontal, Trash2, TriangleAlert, X } from "lucide-react";
+import { ArrowDownToLine, CheckCircle2, FileUp, Layers3, LoaderCircle, Maximize2, Minimize2, Play, RotateCw, ShieldCheck, SlidersHorizontal, Trash2, TriangleAlert, X, ZoomIn, ZoomOut } from "lucide-react";
 import { runNestbolt, type EngineProgress, type NestLayout, type NestLibraryPart, type NestResponse } from "@/lib/nesting/engine-client";
 import { buildSvgNestDocument, runSvgNest, type SvgNestProgress, type SvgNestResult } from "@/lib/nesting/svg-nest-client";
 
@@ -41,11 +41,65 @@ function SheetPreview({
   const placements = layout && sheetId
     ? layout.placements.filter((placement) => placement.sheet_id === sheetId)
     : [];
+  const [viewMode, setViewMode] = useState<"parts" | "sheet">("parts");
+  const [zoom, setZoom] = useState(1);
+
+  const placementBounds = placements.reduce<[number, number, number, number]>((bounds, placement) => {
+    const entry = byId.get(placement.part_id);
+    if (!entry) return bounds;
+    const [minX, minY, maxX, maxY] = entry.part.bounds_mm;
+    const [offsetX, offsetY] = placement.transform.translation;
+    const angle = placement.transform.rotation_radians;
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    const corners: [number, number][] = [
+      [minX, minY], [minX, maxY], [maxX, minY], [maxX, maxY]
+    ];
+    const transformed = corners.map(([x, y]) => {
+      const mirroredX = placement.transform.mirrored ? -x : x;
+      return [
+        mirroredX * cos - y * sin + offsetX,
+        mirroredX * sin + y * cos + offsetY
+      ] as [number, number];
+    });
+    return [
+      Math.min(bounds[0], ...transformed.map((point) => point[0])),
+      Math.min(bounds[1], ...transformed.map((point) => point[1])),
+      Math.max(bounds[2], ...transformed.map((point) => point[0])),
+      Math.max(bounds[3], ...transformed.map((point) => point[1]))
+    ];
+  }, [Infinity, Infinity, -Infinity, -Infinity]);
+
+  const canFitParts = Number.isFinite(placementBounds[0]);
+  const focusBounds = viewMode === "parts" && canFitParts
+    ? placementBounds
+    : [0, 0, width, height] as [number, number, number, number];
+  const focusWidth = Math.max(1, focusBounds[2] - focusBounds[0]);
+  const focusHeight = Math.max(1, focusBounds[3] - focusBounds[1]);
+  const focusPadding = Math.max(focusWidth, focusHeight) * (viewMode === "parts" && canFitParts ? 0.10 : 0.035);
+  const viewWidth = (focusWidth + focusPadding * 2) / zoom;
+  const viewHeight = (focusHeight + focusPadding * 2) / zoom;
+  const viewCenterX = (focusBounds[0] + focusBounds[2]) / 2;
+  const viewCenterY = (focusBounds[1] + focusBounds[3]) / 2;
+  const sheetViewBox = [
+    viewCenterX - viewWidth / 2,
+    viewCenterY - viewHeight / 2,
+    viewWidth,
+    viewHeight
+  ].join(" ");
 
   return <div className="relative flex min-h-[360px] min-w-0 flex-1 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-[#eef2f6] p-4 sm:p-7">
     <div className="pointer-events-none absolute inset-0 opacity-70" style={{ backgroundImage: "radial-gradient(#cbd5e1 0.8px, transparent 0.8px)", backgroundSize: "14px 14px" }}/>
+    <div className="absolute right-3 top-3 z-10 flex flex-wrap items-center gap-1 rounded-xl border border-slate-200 bg-white/95 p-1 shadow-sm">
+      <button type="button" onClick={() => { setViewMode("parts"); setZoom(1); }} disabled={!canFitParts} title="Zoom to placed parts" className={"rounded-lg px-2.5 py-2 text-[12px] font-semibold transition " + (viewMode === "parts" && canFitParts ? "bg-orange-50 text-orange-800" : "text-slate-600 hover:bg-slate-100 disabled:opacity-40")}>Fit parts</button>
+      <button type="button" onClick={() => { setViewMode("sheet"); setZoom(1); }} title="Show the whole material sheet" className={"rounded-lg px-2.5 py-2 text-[12px] font-semibold transition " + (viewMode === "sheet" || !canFitParts ? "bg-orange-50 text-orange-800" : "text-slate-600 hover:bg-slate-100")}>Fit sheet</button>
+      <span className="mx-1 h-5 w-px bg-slate-200"/>
+      <button type="button" onClick={() => setZoom((value) => Math.max(0.5, value / 1.25))} title="Zoom out" className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100"><ZoomOut size={15}/></button>
+      <span className="w-10 text-center text-[11px] tabular-nums text-slate-600">{Math.round(zoom * 100)}%</span>
+      <button type="button" onClick={() => setZoom((value) => Math.min(8, value * 1.25))} title="Zoom in" className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100"><ZoomIn size={15}/></button>
+    </div>
     <div className="absolute inset-4 flex min-h-0 min-w-0 items-center justify-center sm:inset-7">
-      <svg width="100%" height="100%" viewBox={"0 0 " + width + " " + height} role="img" aria-label={"Sheet layout " + width + " by " + height + " millimetres"} className="block h-full w-full min-h-0 min-w-0" preserveAspectRatio="xMidYMid meet">
+      <svg width="100%" height="100%" viewBox={sheetViewBox} role="img" aria-label={(viewMode === "parts" && canFitParts ? "Placed parts on sheet" : "Full sheet layout") + " · " + width + " by " + height + " millimetres"} className="block h-full w-full min-h-0 min-w-0" preserveAspectRatio="xMidYMid meet">
       <rect x="0" y="0" width={width} height={height} fill="#fff" stroke="#cbd5e1" strokeWidth={Math.max(width, height) / 1000}/>
       {edgeMargin > 0 && edgeMargin * 2 < width && edgeMargin * 2 < height && <rect
         x={edgeMargin}
