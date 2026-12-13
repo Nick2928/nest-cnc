@@ -79,7 +79,7 @@ self.onmessage = async (event) => {
         sheets: [{
           width_mm: Number(options.width_mm ?? 600),
           height_mm: Number(options.height_mm ?? 400),
-          count: null,
+          count: Math.min(100, Math.max(1, Math.floor(Number(options.max_sheets ?? 10)))),
           margins_mm: { left: margin, right: margin, bottom: margin, top: margin }
         }],
         spacing_mm: Number(options.spacing_mm ?? 1),
