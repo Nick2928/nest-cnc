@@ -1,8 +1,8 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState, type MouseEvent } from "react";
 import {
-  AlertCircle, Check, ChevronDown, Download, FilePlus2, FileUp, Maximize2,
+  AlertCircle, Check, Download, FilePlus2, FileUp, Maximize2,
   Minus, Plus, Ruler, Scan, Trash2, X
 } from "lucide-react";
 import {
@@ -204,7 +204,7 @@ export default function DxfViewerWorkspace({
     setActivePartId(part.id);
   }
 
-  function handleCanvasClick(event: React.MouseEvent<SVGSVGElement>) {
+  function handleCanvasClick(event: MouseEvent<SVGSVGElement>) {
     if (!measureMode || !svgRef.current) return;
     const rect = svgRef.current.getBoundingClientRect();
     const x = viewMinX + ((event.clientX - rect.left) / rect.width) * viewWidth;
