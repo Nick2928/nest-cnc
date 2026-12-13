@@ -1,8 +1,9 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ArrowDownToLine, CheckCircle2, FileUp, Layers3, LoaderCircle, Maximize2, Minimize2, Play, RotateCw, ShieldCheck, SlidersHorizontal, Trash2, TriangleAlert, X } from "lucide-react";
 import { runNestbolt, type EngineProgress, type NestLayout, type NestLibraryPart, type NestResponse } from "@/lib/nesting/engine-client";
+import { buildSvgNestDocument, runSvgNest, type SvgNestProgress, type SvgNestResult } from "@/lib/nesting/svg-nest-client";
 
 const palette = ["#e7a34f", "#6e9dbf", "#8db88a", "#c58eb6", "#d68f72", "#8e9bd0", "#b5a16f", "#75aaa8"];
 const MAX_PART_QUANTITY = 1000;
@@ -113,12 +114,40 @@ export default function NestingWorkspace() {
   const [edgeSpacing, setEdgeSpacing] = useState(1);
   const [seconds, setSeconds] = useState(10);
   const [rotation, setRotation] = useState<"quarter" | "step15" | "free" | "fixed">("quarter");
+  const [engineMode, setEngineMode] = useState<"nestbolt" | "svgnest">("nestbolt");
   const [response, setResponse] = useState<NestResponse | null>(null);
   const [progress, setProgress] = useState<EngineProgress | null>(null);
+  const [svgNestResult, setSvgNestResult] = useState<SvgNestResult | null>(null);
+  const [svgNestProgress, setSvgNestProgress] = useState<SvgNestProgress | null>(null);
+  const [svgNestSheetIndex, setSvgNestSheetIndex] = useState(0);
+  const [svgNestPreviewUrl, setSvgNestPreviewUrl] = useState<string | null>(null);
+  const [useHoles, setUseHoles] = useState(true);
+  const [exploreConcave, setExploreConcave] = useState(false);
   const [currentSheetId, setCurrentSheetId] = useState<string | null>(null);
   const [expanded, setExpanded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+
+  function clearResults() {
+    setResponse(null);
+    setProgress(null);
+    setCurrentSheetId(null);
+    setSvgNestResult(null);
+    setSvgNestProgress(null);
+    setSvgNestSheetIndex(0);
+  }
+
+  useEffect(() => {
+    const svg = svgNestResult?.sheets[svgNestSheetIndex];
+    if (!svg) {
+      setSvgNestPreviewUrl(null);
+      return;
+    }
+    const blob = new Blob([svg], { type: "image/svg+xml;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    setSvgNestPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [svgNestResult, svgNestSheetIndex]);
 
   function addFiles(incoming: FileList | File[]) {
     const accepted = Array.from(incoming).filter((file) => /\.(dxf|svg)$/i.test(file.name));
@@ -134,7 +163,7 @@ export default function NestingWorkspace() {
       for (const file of accepted) next[fileKey(file)] ??= 1;
       return next;
     });
-    setResponse(null);
+    clearResults();
     setError("");
   }
 
@@ -145,35 +174,96 @@ export default function NestingWorkspace() {
       delete next[fileKey(file)];
       return next;
     });
-    setResponse(null);
+    clearResults();
   }
 
   async function run() {
     if (!files.length || busy) return;
     setBusy(true);
     setError("");
-    setResponse(null);
-    setProgress(null);
     try {
-      const result = await runNestbolt<NestResponse>("nest", files, {
-        width_mm: width,
-        height_mm: height,
-        margin_mm: 0,
-        max_sheets: maxSheets,
-        spacing_mm: spacing,
-        edge_spacing_mm: edgeSpacing,
-        seconds,
-        rotation,
-        quantities: Object.fromEntries(files.map((file) => [file.name, quantities[fileKey(file)] ?? 1]))
-      }, setProgress);
-      setResponse(result);
-      setCurrentSheetId(result.result?.layout.sheets[0]?.id ?? null);
-      if (result.importError) setError(result.importError);
+      if (engineMode === "nestbolt") {
+        setResponse(null);
+        setProgress(null);
+        const result = await runNestbolt<NestResponse>("nest", files, {
+          width_mm: width,
+          height_mm: height,
+          margin_mm: 0,
+          max_sheets: maxSheets,
+          spacing_mm: spacing,
+          edge_spacing_mm: edgeSpacing,
+          seconds,
+          rotation,
+          quantities: Object.fromEntries(files.map((file) => [file.name, quantities[fileKey(file)] ?? 1]))
+        }, setProgress);
+        setResponse(result);
+        setCurrentSheetId(result.result?.layout.sheets[0]?.id ?? null);
+        if (result.importError) setError(result.importError);
+      } else {
+        setSvgNestResult(null);
+        setSvgNestProgress(null);
+        setSvgNestSheetIndex(0);
+
+        // Reuse the local importer only to normalize DXF/SVG into closed polygons.
+        // SVGnest receives polygon-only SVG and performs its own NFP/GA placement.
+        const inspected = await runNestbolt<NestResponse>("inspect", files);
+        if (!inspected.library || inspected.importError) {
+          throw new Error(inspected.importError || "The local importer did not return a usable parts library.");
+        }
+
+        const prepared = buildSvgNestDocument(inspected.library, files, {
+          widthMm: width,
+          heightMm: height,
+          partSpacingMm: spacing,
+          edgeSpacingMm: edgeSpacing,
+          maxSheets,
+          seconds,
+          rotations: rotation,
+          quantities: Object.fromEntries(files.map((file) => [file.name, quantities[fileKey(file)] ?? 1])),
+          useHoles,
+          exploreConcave
+        });
+
+        const result = await runSvgNest(prepared.svg, {
+          widthMm: width,
+          heightMm: height,
+          partSpacingMm: spacing,
+          edgeSpacingMm: edgeSpacing,
+          maxSheets,
+          seconds,
+          rotations: rotation,
+          quantities: Object.fromEntries(files.map((file) => [file.name, quantities[fileKey(file)] ?? 1])),
+          useHoles,
+          exploreConcave
+        }, setSvgNestProgress);
+
+        setSvgNestResult(result);
+        if (result.placed < result.total) {
+          setError("SVGnest placed " + result.placed + " of " + result.total + " requested copies. The remaining parts did not fit within the configured sheet limit.");
+        }
+        if (result.timedOutWhileFinishing) {
+          setError("SVGnest returned its best available layout, but its final worker calculation exceeded the drain window. Treat this result as provisional.");
+        }
+      }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
     } finally {
       setBusy(false);
     }
+  }
+
+  async function exportSvgNestSheet() {
+    const svg = svgNestResult?.sheets[svgNestSheetIndex];
+    if (!svg) return;
+    const blob = new Blob([svg], { type: "image/svg+xml;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "nest-cnc-svgnest-sheet-" + (svgNestSheetIndex + 1) + ".svg";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
   }
 
   async function exportFile(format: "svg" | "dxf") {
@@ -204,7 +294,8 @@ export default function NestingWorkspace() {
   }
 
   const finalResult = response?.result;
-  const previewLayout = finalResult?.layout ?? progress?.layout ?? null;
+  const nestboltLayout = finalResult?.layout ?? progress?.layout ?? null;
+  const previewLayout = engineMode === "nestbolt" ? nestboltLayout : null;
   const previewSheet = currentSheetId ?? previewLayout?.sheets[0]?.id ?? null;
   const metrics = finalResult?.validation.metrics;
   const valid = finalResult?.validation.valid === true;
@@ -229,7 +320,7 @@ export default function NestingWorkspace() {
           {previewLayout && <p className="mt-1 text-[14px] text-slate-600">{previewLayout.sheets.length} sheet(s) in current layout</p>}
         </div>
         <div className="flex items-center gap-2">
-          {finalResult && <div className="hidden rounded-lg border border-slate-200 bg-white px-3 py-2 text-[13px] font-semibold text-slate-600 sm:block">
+          {engineMode === "nestbolt" && finalResult && <div className="hidden rounded-lg border border-slate-200 bg-white px-3 py-2 text-[13px] font-semibold text-slate-600 sm:block">
             {metrics?.placed_parts ?? finalResult.layout.placements.length} / {metrics?.requested_parts ?? requestedCopies} placed
           </div>}
           <button onClick={() => setExpanded((value) => !value)} title={expanded ? "Exit fullscreen" : "Expand workspace"} className="rounded-lg border border-slate-200 bg-white p-2.5 text-slate-600 transition hover:border-orange-200 hover:text-orange-600">
@@ -238,20 +329,36 @@ export default function NestingWorkspace() {
         </div>
       </div>
 
-      {previewLayout && previewLayout.sheets.length > 1 && <div className="mb-3 flex flex-wrap gap-2">
+      {engineMode === "nestbolt" && previewLayout && previewLayout.sheets.length > 1 && <div className="mb-3 flex flex-wrap gap-2">
         {previewLayout.sheets.map((sheet, index) => <button key={sheet.id} onClick={() => setCurrentSheetId(sheet.id)} className={"rounded-lg border px-3 py-1.5 text-[13px] font-semibold transition " + (previewSheet === sheet.id ? "border-orange-300 bg-orange-50 text-orange-800" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50")}>
           Sheet {index + 1}
         </button>)}
       </div>}
+      {engineMode === "svgnest" && svgNestResult && svgNestResult.sheets.length > 1 && <div className="mb-3 flex flex-wrap gap-2">
+        {svgNestResult.sheets.map((sheet, index) => <button key={index} onClick={() => setSvgNestSheetIndex(index)} className={"rounded-lg border px-3 py-1.5 text-[13px] font-semibold transition " + (svgNestSheetIndex === index ? "border-orange-300 bg-orange-50 text-orange-800" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50")}>
+          Sheet {index + 1}
+        </button>)}
+      </div>}
 
-      <SheetPreview parts={response?.library?.parts ?? []} layout={previewLayout} sheetId={previewSheet} width={width} height={height} edgeMargin={edgeSpacing}/>
+      {engineMode === "svgnest" && svgNestResult ? (
+        <div className="relative flex min-h-[360px] flex-1 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-[#eef2f6] p-4 sm:p-7">
+          {svgNestPreviewUrl ? <img src={svgNestPreviewUrl} alt={"SVGnest sheet " + (svgNestSheetIndex + 1) + " layout"} className="relative block max-h-[58vh] w-full object-contain"/> : <div className="text-[14px] text-slate-500">Preparing SVGnest preview…</div>}
+          <div className="absolute bottom-4 left-4 flex items-center gap-2 rounded-lg border border-slate-200 bg-white/95 px-3 py-1.5 text-[12px] font-semibold text-slate-600 shadow-sm">
+            <span>{svgNestResult.placed} / {svgNestResult.total} placed</span>
+            <span>·</span>
+            <button onClick={() => void exportSvgNestSheet()} className="inline-flex items-center gap-1 text-orange-700 hover:text-orange-800"><ArrowDownToLine size={13}/> SVG</button>
+          </div>
+        </div>
+      ) : (
+        <SheetPreview parts={response?.library?.parts ?? []} layout={engineMode === "nestbolt" ? previewLayout : null} sheetId={previewSheet} width={width} height={height} edgeMargin={edgeSpacing}/>
+      )}
 
       <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-[13px] text-slate-600">
         <span className="flex items-center gap-1.5"><ShieldCheck size={13} className="text-emerald-600"/> All CAD processing runs locally in your browser.</span>
-        <span>Sheet limit: {maxSheets} · Edge margin: {edgeSpacing} mm</span>
+        <span>Sheet limit: {maxSheets} · Edge margin: {edgeSpacing} mm · {engineMode === "nestbolt" ? "Nestbolt" : "SVGnest experimental"}</span>
       </div>
 
-      {finalResult && <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+      {engineMode === "nestbolt" && finalResult && <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
         {[
           ["Requested", metrics?.requested_parts ?? requestedCopies],
           ["Placed", metrics?.placed_parts ?? finalResult.layout.placements.length],
@@ -263,7 +370,7 @@ export default function NestingWorkspace() {
         </div>)}
       </div>}
 
-      {finalResult && <div className={"mt-3 flex items-start gap-2 rounded-xl border px-3 py-2.5 " + (valid ? "border-emerald-200 bg-emerald-50 text-emerald-900" : "border-rose-200 bg-rose-50 text-rose-900")}>
+      {engineMode === "nestbolt" && finalResult && <div className={"mt-3 flex items-start gap-2 rounded-xl border px-3 py-2.5 " + (valid ? "border-emerald-200 bg-emerald-50 text-emerald-900" : "border-rose-200 bg-rose-50 text-rose-900")}>
         {valid ? <CheckCircle2 size={16} className="mt-0.5 shrink-0"/> : <TriangleAlert size={16} className="mt-0.5 shrink-0"/>}
         <div className="min-w-0 flex-1">
           <div className="text-[14px] font-semibold">{valid ? "Layout passed the engine validator" : "Layout validation found violations"}</div>
@@ -274,6 +381,41 @@ export default function NestingWorkspace() {
           <button onClick={() => void exportFile("dxf")} className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-white px-2 py-1.5 text-[12px] font-semibold hover:bg-emerald-100"><ArrowDownToLine size={12}/> DXF</button>
         </div>}
       </div>}
+      {engineMode === "svgnest" && svgNestResult && <div className="mt-4 space-y-3">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {[
+            ["Requested", svgNestResult.total],
+            ["Placed", svgNestResult.placed],
+            ["Sheets used", svgNestResult.sheets.length],
+            ["Utilization", (svgNestResult.efficiency * 100).toFixed(1) + "%"]
+          ].map(([label, value]) => <div key={label} className="rounded-xl border border-slate-200 bg-white px-3 py-2.5">
+            <div className="text-[12px] font-medium text-slate-600">{label}</div>
+            <div className="mt-0.5 text-[19px] font-semibold tabular-nums text-slate-800">{value}</div>
+          </div>)}
+        </div>
+        <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-amber-950">
+          <TriangleAlert size={16} className="mt-0.5 shrink-0"/>
+          <div className="text-[13px] leading-relaxed">
+            <strong>Experimental result — not independently validated.</strong> SVGnest's own placement score is shown here; run the same drawing through Nestbolt's validator and inspect the CAM toolpaths before cutting.
+          </div>
+        </div>
+      </div>}
+      {response?.result && svgNestResult && <section className="mt-4 rounded-xl border border-slate-200 bg-white p-4">
+        <h3 className="text-[14px] font-semibold text-slate-800">Engine comparison</h3>
+        <p className="mt-1 text-[12px] text-slate-500">Both runs use the current files and settings. Compare the measured result before choosing a production engine.</p>
+        <div className="mt-3 grid grid-cols-2 gap-3">
+          <div className="rounded-lg bg-slate-50 p-3">
+            <div className="text-[12px] font-semibold text-slate-700">Nestbolt</div>
+            <div className="mt-1 text-[13px] text-slate-600">{response.result.validation.metrics?.placed_parts ?? response.result.layout.placements.length} placed · {response.result.layout.sheets.length} sheets</div>
+            <div className="text-[13px] font-semibold text-slate-800">{response.result.validation.metrics ? (response.result.validation.metrics.utilization * 100).toFixed(1) + "% utilization" : "No utilization metric"}</div>
+          </div>
+          <div className="rounded-lg bg-orange-50/70 p-3">
+            <div className="text-[12px] font-semibold text-orange-900">SVGnest</div>
+            <div className="mt-1 text-[13px] text-orange-900">{svgNestResult.placed} placed · {svgNestResult.sheets.length} sheets</div>
+            <div className="text-[13px] font-semibold text-orange-950">{(svgNestResult.efficiency * 100).toFixed(1)}% utilization</div>
+          </div>
+        </div>
+      </section>}
       {error && <div role="alert" className="mt-3 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-[14px] text-rose-900"><TriangleAlert size={15} className="mt-0.5 shrink-0"/><span>{error}</span></div>}
     </section>
 
@@ -284,23 +426,31 @@ export default function NestingWorkspace() {
       </div>
 
       <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-5 py-5">
+        <section className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
+          <div className="mb-2 text-[13px] font-semibold text-slate-700">Nesting engine</div>
+          <div className="grid grid-cols-2 gap-2">
+            <button onClick={() => setEngineMode("nestbolt")} className={"rounded-lg border px-2 py-2 text-[12px] font-semibold transition " + (engineMode === "nestbolt" ? "border-orange-300 bg-white text-orange-800 shadow-sm" : "border-slate-200 bg-transparent text-slate-600 hover:bg-white")}>Nestbolt</button>
+            <button onClick={() => setEngineMode("svgnest")} className={"rounded-lg border px-2 py-2 text-[12px] font-semibold transition " + (engineMode === "svgnest" ? "border-orange-300 bg-white text-orange-800 shadow-sm" : "border-slate-200 bg-transparent text-slate-600 hover:bg-white")}>SVGnest · Experimental</button>
+          </div>
+          <p className="mt-2 text-[11px] leading-relaxed text-slate-500">{engineMode === "nestbolt" ? "Default engine with an independent layout validator and SVG/DXF export." : "Experimental NFP + genetic algorithm. Same local DXF/SVG importer, SVG-only output, 250-copy limit."}</p>
+        </section>
         <section>
           <div className="mb-3 flex items-center gap-2 text-[15px] font-semibold text-slate-700"><Layers3 size={17} className="text-slate-600"/> Material sheet</div>
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Width" value={width} onChange={(value) => { setWidth(value); setResponse(null); }} min={10}/>
-            <Field label="Height" value={height} onChange={(value) => { setHeight(value); setResponse(null); }} min={10}/>
+            <Field label="Width" value={width} onChange={(value) => { setWidth(value); clearResults(); }} min={10}/>
+            <Field label="Height" value={height} onChange={(value) => { setHeight(value); clearResults(); }} min={10}/>
           </div>
           <div className="mt-3 flex flex-wrap gap-2">
             {[
               { label: "1,000 × 600", width: 1000, height: 600 },
               { label: "2,500 × 1,250", width: 2500, height: 1250 },
               { label: "3,000 × 1,500", width: 3000, height: 1500 }
-            ].map((preset) => <button key={preset.label} onClick={() => { setWidth(preset.width); setHeight(preset.height); setResponse(null); }} className={"rounded-lg border px-2.5 py-2 text-[13px] font-medium transition " + (width === preset.width && height === preset.height ? "border-orange-300 bg-orange-50 text-orange-800" : "border-slate-200 bg-white text-slate-600 hover:border-slate-300")}>
+            ].map((preset) => <button key={preset.label} onClick={() => { setWidth(preset.width); setHeight(preset.height); clearResults(); }} className={"rounded-lg border px-2.5 py-2 text-[13px] font-medium transition " + (width === preset.width && height === preset.height ? "border-orange-300 bg-orange-50 text-orange-800" : "border-slate-200 bg-white text-slate-600 hover:border-slate-300")}>
               {preset.label}
             </button>)}
           </div>
           <div className="mt-4">
-            <Field label="Maximum sheets" value={maxSheets} onChange={(value) => { setMaxSheets(Math.min(MAX_SHEETS, Math.max(1, Math.floor(value || 1)))); setResponse(null); }} min={1} max={MAX_SHEETS} suffix="sheets"/>
+            <Field label="Maximum sheets" value={maxSheets} onChange={(value) => { setMaxSheets(Math.min(MAX_SHEETS, Math.max(1, Math.floor(value || 1)))); clearResults(); }} min={1} max={MAX_SHEETS} suffix="sheets"/>
             <p className="mt-1.5 text-[13px] leading-relaxed text-slate-600">Nesting uses as many sheets as needed, up to this limit.</p>
           </div>
         </section>
@@ -308,8 +458,8 @@ export default function NestingWorkspace() {
         <section className="border-t border-slate-100 pt-5">
           <div className="mb-3 flex items-center gap-2 text-[15px] font-semibold text-slate-700"><SlidersHorizontal size={16} className="text-slate-600"/> Clearances</div>
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Part gap" value={spacing} onChange={(value) => { setSpacing(value); setResponse(null); }} step={0.1}/>
-            <Field label="Edge margin" value={edgeSpacing} onChange={(value) => { setEdgeSpacing(value); setResponse(null); }} step={0.1}/>
+            <Field label="Part gap" value={spacing} onChange={(value) => { setSpacing(value); clearResults(); }} step={0.1}/>
+            <Field label="Edge margin" value={edgeSpacing} onChange={(value) => { setEdgeSpacing(value); clearResults(); }} step={0.1}/>
           </div>
           <p className="mt-2 text-[13px] leading-relaxed text-slate-600">Distance between parts and the sheet edge. Set kerf compensation in your CAM software.</p>
         </section>
@@ -317,7 +467,7 @@ export default function NestingWorkspace() {
         <section className="border-t border-slate-100 pt-5">
           <div className="mb-3 flex items-center gap-2 text-[15px] font-semibold text-slate-700"><RotateCw size={16} className="text-slate-600"/> Rotation & search</div>
           <label className="block text-[14px] font-medium text-slate-600">Allowed rotation
-            <select value={rotation} onChange={(event) => { setRotation(event.target.value as typeof rotation); setResponse(null); }} className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-[15px] font-medium text-slate-700 outline-none focus:border-orange-400">
+            <select value={rotation} onChange={(event) => { setRotation(event.target.value as typeof rotation); clearResults(); }} className="mt-1.5 h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-[15px] font-medium text-slate-700 outline-none focus:border-orange-400">
               <option value="quarter">0°, 90°, 180°, 270°</option>
               <option value="step15">15° increments</option>
               <option value="free">Free rotation</option>
@@ -325,11 +475,22 @@ export default function NestingWorkspace() {
             </select>
           </label>
           <div className="mt-3">
-            <Field label="Search time" value={seconds} onChange={(value) => { setSeconds(Math.min(300, Math.max(1, Math.floor(value || 1)))); setResponse(null); }} min={1} max={300} suffix="sec"/>
+            <Field label="Search time" value={seconds} onChange={(value) => { setSeconds(Math.min(300, Math.max(1, Math.floor(value || 1)))); clearResults(); }} min={1} max={300} suffix="sec"/>
             <p className="mt-1.5 text-[13px] leading-relaxed text-slate-600">More time can improve the layout, depending on drawing complexity.</p>
           </div>
         </section>
 
+        {engineMode === "svgnest" && <section className="border-t border-slate-100 pt-5">
+          <div className="mb-3 text-[15px] font-semibold text-slate-700">SVGnest options</div>
+          <label className="flex items-start gap-2.5 text-[13px] text-slate-700">
+            <input type="checkbox" checked={useHoles} onChange={(event) => { setUseHoles(event.target.checked); clearResults(); }} className="mt-0.5 h-4 w-4 accent-orange-500"/>
+            <span><strong>Part-in-part nesting</strong><span className="mt-0.5 block text-[12px] leading-relaxed text-slate-500">Try placing smaller parts inside holes. This may increase calculation time.</span></span>
+          </label>
+          <label className="mt-3 flex items-start gap-2.5 text-[13px] text-slate-700">
+            <input type="checkbox" checked={exploreConcave} onChange={(event) => { setExploreConcave(event.target.checked); clearResults(); }} className="mt-0.5 h-4 w-4 accent-orange-500"/>
+            <span><strong>Explore concave areas</strong><span className="mt-0.5 block text-[12px] leading-relaxed text-slate-500">Can find tighter positions, but upstream warns it may reduce placement robustness.</span></span>
+          </label>
+        </section>}
         <section className="border-t border-slate-100 pt-5">
           <div className="mb-3 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-[15px] font-semibold text-slate-700"><FileUp size={16} className="text-slate-600"/> Input drawings</div>
@@ -342,7 +503,7 @@ export default function NestingWorkspace() {
           {files.length > 0 ? <div className="mt-3 overflow-hidden rounded-xl border border-slate-200">
             <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50 px-3 py-2">
               <span className="text-[13px] font-semibold text-slate-600">Files ({files.length})</span>
-              <button onClick={() => { setFiles([]); setQuantities({}); setResponse(null); }} className="inline-flex items-center gap-1 text-[12px] font-semibold text-slate-600 hover:text-rose-600"><Trash2 size={12}/> Clear</button>
+              <button onClick={() => { setFiles([]); setQuantities({}); clearResults(); }} className="inline-flex items-center gap-1 text-[12px] font-semibold text-slate-600 hover:text-rose-600"><Trash2 size={12}/> Clear</button>
             </div>
             <div className="max-h-[280px] divide-y divide-slate-100 overflow-y-auto">
               {files.map((file) => {
@@ -355,7 +516,7 @@ export default function NestingWorkspace() {
                       const raw = event.target.value;
                       const value = raw === "" ? 0 : Math.min(MAX_PART_QUANTITY, Math.max(0, Math.floor(Number(raw))));
                       setQuantities((current) => ({ ...current, [key]: value }));
-                      setResponse(null);
+                      clearResults();
                     }} onBlur={() => setQuantities((current) => ({ ...current, [key]: Math.min(MAX_PART_QUANTITY, Math.max(1, current[key] || 1)) }))} className="mt-1 h-8 w-full rounded-md border border-slate-200 px-2 text-[14px] font-semibold text-slate-700 outline-none focus:border-orange-400"/>
                   </label>
                   <button aria-label={"Remove " + file.name} onClick={() => removeFile(file)} className="mt-3 rounded-md p-1 text-slate-300 hover:bg-slate-100 hover:text-rose-600"><X size={13}/></button>
@@ -369,12 +530,14 @@ export default function NestingWorkspace() {
 
       <div className="border-t border-slate-200 bg-white px-5 py-4">
         {busy && <div className="mb-3 rounded-lg bg-slate-50 px-3 py-2">
-          <div className="flex items-center justify-between gap-3 text-[13px]"><span className="font-semibold text-slate-700">Optimizing layout</span><span className="tabular-nums text-slate-600">{progress ? progress.elapsedSeconds.toFixed(1) + " s" : "Preparing..."}</span></div>
-          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-200"><div className="h-full rounded-full bg-[var(--accent)] transition-all" style={{ width: progress ? Math.min(100, progress.elapsedSeconds / Math.max(seconds, 1) * 100) + "%" : "5%" }}/></div>
+          <div className="flex items-center justify-between gap-3 text-[13px]"><span className="font-semibold text-slate-700">{engineMode === "nestbolt" ? "Optimizing with Nestbolt" : "Optimizing with SVGnest"}</span><span className="tabular-nums text-slate-600">{engineMode === "nestbolt" ? (progress ? progress.elapsedSeconds.toFixed(1) + " s" : "Preparing…") : (svgNestProgress ? svgNestProgress.elapsedSeconds.toFixed(1) + " s" : "Preparing…")}</span></div>
+          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-200"><div className="h-full rounded-full bg-[var(--accent)] transition-all" style={{ width: engineMode === "nestbolt" ? (progress ? Math.min(100, progress.elapsedSeconds / Math.max(seconds, 1) * 100) + "%" : "5%") : (svgNestProgress ? Math.max(5, Math.min(100, svgNestProgress.progress * 100)) + "%" : "5%") }}/></div>
+          {engineMode === "svgnest" && svgNestProgress?.placed !== undefined && <div className="mt-1.5 text-[11px] text-slate-600">{svgNestProgress.placed} / {svgNestProgress.total} placed in best result so far.</div>}
         </div>}
+        {engineMode === "svgnest" && <p className="mb-2 text-[11px] leading-relaxed text-amber-800">Experimental run limit: 250 requested copies. SVGnest produces SVG only and does not run the independent Nestbolt validator.</p>}
         <button disabled={!files.length || busy || invalidQuantities || width < 10 || height < 10 || maxSheets < 1 || seconds < 1 || edgeSpacing < 0 || spacing < 0} onClick={() => void run()} className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent)] px-4 text-[15px] font-semibold text-white shadow-sm shadow-orange-200 transition hover:bg-orange-600 disabled:cursor-not-allowed disabled:opacity-50">
           {busy ? <LoaderCircle size={16} className="animate-spin"/> : <Play size={16}/>}
-          {busy ? "Nesting in progress..." : "Run nesting"}
+          {busy ? (engineMode === "nestbolt" ? "Nestbolt is optimizing..." : "SVGnest is optimizing...") : (engineMode === "nestbolt" ? "Run Nestbolt" : "Run SVGnest")}
         </button>
         <div className="mt-2 text-center text-[12px] text-slate-600">
           {files.length ? requestedCopies.toLocaleString("en-US") + " requested file copies · up to " + maxSheets + " sheets" : "Add drawings to start a nesting job"}
