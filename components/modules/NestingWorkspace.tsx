@@ -26,13 +26,14 @@ function partHoleCount(part: NestLibraryPart) {
 }
 
 function escapeHtml(value: string) {
-  return value.replace(/[&<>"']/g, (character) => ({
+  const replacements: Record<string, string> = {
     "&": "&amp;",
     "<": "&lt;",
     ">": "&gt;",
     '"': "&quot;",
     "'": "&#39;"
-  })[character] ?? character);
+  };
+  return value.replace(/[&<>"']/g, (character) => replacements[character] ?? character);
 }
 
 function SheetPreview({
@@ -205,6 +206,7 @@ function Field({
 export default function NestingWorkspace({ initialFiles = [] }: { initialFiles?: File[] }) {
   const [files, setFiles] = useState<File[]>(() => [...initialFiles]);
   const [quantities, setQuantities] = useState<Record<string, number>>(() => Object.fromEntries(initialFiles.map((file) => [fileKey(file), 1])));
+  const [partQuantities, setPartQuantities] = useState<Record<string, number>>({});
   const [importReport, setImportReport] = useState<NestResponse | null>(null);
   const [importing, setImporting] = useState(initialFiles.length > 0);
   const [draggingFiles, setDraggingFiles] = useState(false);
@@ -353,6 +355,12 @@ export default function NestingWorkspace({ initialFiles = [] }: { initialFiles?:
   }
 
   function removeFile(file: File) {
+    const removedPartIds = (importReport?.library?.parts ?? []).filter((part) => part.source.startsWith(`${file.name}#`)).map((part) => part.id);
+    setPartQuantities((current) => {
+      const next = { ...current };
+      for (const id of removedPartIds) delete next[id];
+      return next;
+    });
     const nextFiles = files.filter((item) => fileKey(item) !== fileKey(file));
     setFiles(nextFiles);
     setQuantities((current) => {
@@ -405,6 +413,7 @@ export default function NestingWorkspace({ initialFiles = [] }: { initialFiles?:
     importGenerationRef.current += 1;
     setFiles([]);
     setQuantities({});
+    setPartQuantities({});
     setImportReport(null);
     setImporting(false);
     clearResults(false);
@@ -435,6 +444,7 @@ export default function NestingWorkspace({ initialFiles = [] }: { initialFiles?:
           seconds,
           rotation,
           quantities: Object.fromEntries(files.map((file) => [file.name, quantities[fileKey(file)] ?? 1])),
+          part_quantities: partQuantities,
           ...(keepLayout ? { keep: keepLayout } : {}),
           ...(placementAnchor !== "none" && !keepLayout ? { placement_anchor: placementAnchor } : {})
         }, (nextProgress) => {
@@ -473,6 +483,7 @@ export default function NestingWorkspace({ initialFiles = [] }: { initialFiles?:
           seconds,
           rotations: rotation,
           quantities: Object.fromEntries(files.map((file) => [file.name, quantities[fileKey(file)] ?? 1])),
+          partQuantities,
           useHoles,
           exploreConcave
         });
@@ -600,9 +611,10 @@ export default function NestingWorkspace({ initialFiles = [] }: { initialFiles?:
   const metrics = finalResult?.validation.metrics;
   const valid = finalResult?.validation.valid === true;
   const detectedParts = response?.library?.parts ?? importReport?.library?.parts ?? [];
-  const requestedCopies = files.reduce((sum, file) => {
-    const partsInFile = detectedParts.filter((part) => part.source.startsWith(`${file.name}#`)).length;
-    return sum + partsInFile * (quantities[fileKey(file)] ?? 1);
+  const requestedCopies = detectedParts.reduce((sum, part) => {
+    const sourceFile = files.find((file) => part.source.startsWith(`${file.name}#`));
+    const defaultQuantity = sourceFile ? quantities[fileKey(sourceFile)] ?? 1 : 1;
+    return sum + (partQuantities[part.id] ?? defaultQuantity);
   }, 0);
   const filteredParts = detectedParts.filter((part) => {
     const holes = partHoleCount(part);
@@ -613,7 +625,7 @@ export default function NestingWorkspace({ initialFiles = [] }: { initialFiles?:
   const invalidQuantities = files.some((file) => {
     const quantity = quantities[fileKey(file)] ?? 1;
     return !Number.isInteger(quantity) || quantity < 1 || quantity > MAX_PART_QUANTITY;
-  });
+  }) || Object.values(partQuantities).some((quantity) => !Number.isInteger(quantity) || quantity < 1 || quantity > MAX_PART_QUANTITY);
   const workspaceClass = expanded
     ? "fixed inset-3 z-50 grid h-auto min-h-0 grid-cols-1 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl xl:grid-cols-[minmax(280px,19.5%)_minmax(0,1fr)_minmax(340px,23.5%)]"
     : "relative grid min-h-[680px] grid-cols-1 overflow-hidden rounded-2xl border border-[var(--line)] bg-white shadow-sm xl:h-[calc(100vh-225px)] xl:min-h-[620px] xl:grid-cols-[minmax(280px,19.5%)_minmax(0,1fr)_minmax(340px,23.5%)]";
@@ -776,7 +788,11 @@ export default function NestingWorkspace({ initialFiles = [] }: { initialFiles?:
             const partHeight = Math.max(1, maxY - minY);
             const holes = partHoleCount(part);
             const sourceName = part.source.split("#")[0];
-            return <button key={part.id} type="button" onClick={() => setActivePartId(part.id)} className={"flex w-full min-w-0 items-center gap-2 rounded-lg border p-2 text-left transition " + (activePartId === part.id ? "border-orange-300 bg-orange-50/70 shadow-sm" : "border-slate-100 bg-slate-50/70 hover:border-slate-200 hover:bg-white")}>
+            const sourceFile = files.find((file) => part.source.startsWith(`${file.name}#`));
+            const defaultQuantity = sourceFile ? quantities[fileKey(sourceFile)] ?? 1 : 1;
+            const partQuantity = partQuantities[part.id] ?? defaultQuantity;
+            return <div key={part.id} className={"min-w-0 rounded-lg border p-2 transition " + (activePartId === part.id ? "border-orange-300 bg-orange-50/70 shadow-sm" : "border-slate-100 bg-slate-50/70")}>
+              <button type="button" onClick={() => setActivePartId(part.id)} className="flex w-full min-w-0 items-center gap-2 text-left">
               <div className="flex h-11 w-12 shrink-0 items-center justify-center rounded-md bg-white p-1">
                 <svg viewBox={minX + " " + (-maxY) + " " + partWidth + " " + partHeight} className="h-full w-full" preserveAspectRatio="xMidYMid meet">
                   <g transform="scale(1 -1)"><path d={partPath(part)} fill={palette[index % palette.length]} fillRule="evenodd" stroke="#52677f" strokeWidth={Math.max(partWidth, partHeight) * 0.01}/></g>
@@ -788,7 +804,22 @@ export default function NestingWorkspace({ initialFiles = [] }: { initialFiles?:
                 <div className="text-[11px] tabular-nums text-slate-400">{Math.round(part.area_mm2).toLocaleString("en-US")} mm² · {holes} hole(s)</div>
                 <div className="truncate text-[10px] text-slate-400">{sourceName}</div>
               </div>
-            </button>;
+              </button>
+              <div className="mt-2 flex items-center justify-between gap-2 border-t border-slate-200/70 pt-2">
+                <span className="text-[11px] font-medium text-slate-500">Copies for this part</span>
+                <div className="flex items-center gap-1">
+                  <input type="number" min={1} max={MAX_PART_QUANTITY} value={partQuantity} aria-label={"Copies for part " + part.id} onChange={(event) => {
+                    const nextQuantity = Math.min(MAX_PART_QUANTITY, Math.max(1, Math.floor(Number(event.target.value) || 1)));
+                    setPartQuantities((current) => ({ ...current, [part.id]: nextQuantity }));
+                    clearResults();
+                  }} className="h-7 w-14 rounded-md border border-slate-200 bg-white px-1.5 text-center text-[11px] font-semibold text-slate-700 outline-none focus:border-orange-400"/>
+                  {[10, 100].map((step) => <button key={step} type="button" onClick={() => {
+                    setPartQuantities((current) => ({ ...current, [part.id]: Math.min(MAX_PART_QUANTITY, (current[part.id] ?? defaultQuantity) + step) }));
+                    clearResults();
+                  }} className="h-7 rounded-md border border-slate-200 bg-white px-1.5 text-[10px] font-semibold text-slate-600 hover:border-orange-200 hover:bg-orange-50 hover:text-orange-800">+{step}</button>)}
+                </div>
+              </div>
+            </div>;
           })}
           {filteredParts.length === 0 && <p className="rounded-lg bg-slate-50 px-3 py-4 text-center text-[12px] text-slate-500">No parts match this filter.</p>}
           {activePartId && detectedParts.some((part) => part.id === activePartId) && (() => {
