@@ -17,10 +17,14 @@
     return new Promise(function (resolve) { window.setTimeout(resolve, ms); });
   }
 
-  function serializeSheets(svgList) {
+  function serializeSheets(svgList, widthMm, heightMm) {
     var serializer = new XMLSerializer();
     return svgList.map(function (svg) {
-      return serializer.serializeToString(svg);
+      var output = svg.cloneNode(true);
+      // SVGnest internally writes pixel units. Restore the job's physical sheet units.
+      output.setAttribute("width", Number(widthMm) + "mm");
+      output.setAttribute("height", Number(heightMm) + "mm");
+      return serializer.serializeToString(output);
     });
   }
 
@@ -63,7 +67,7 @@
       }, function (svgList, efficiency, placed, total) {
         if (!svgList || !svgList.length) return;
         best = {
-          sheets: serializeSheets(svgList),
+          sheets: serializeSheets(svgList, settings.widthMm, settings.heightMm),
           efficiency: Number(efficiency) || 0,
           placed: Number(placed) || 0,
           total: Number(total) || 0,
