@@ -604,7 +604,7 @@ export default function NestingWorkspace({ initialFiles = [] }: { initialFiles?:
   const metrics = finalResult?.validation.metrics;
   const valid = finalResult?.validation.valid === true;
   const detectedParts = response?.library?.parts ?? importReport?.library?.parts ?? [];
-  const selectedPartId = selectedPartId && detectedParts.some((part) => part.id === selectedPartId) ? activePartId : detectedParts[0]?.id ?? null;
+  const selectedPartId = activePartId && detectedParts.some((part) => part.id === activePartId) ? activePartId : detectedParts[0]?.id ?? null;
   const requestedCopies = detectedParts.reduce((sum, part) => {
     const sourceFile = files.find((file) => part.source.startsWith(`${file.name}#`));
     const defaultQuantity = sourceFile ? quantities[fileKey(sourceFile)] ?? 1 : 1;
