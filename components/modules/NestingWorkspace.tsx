@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowDownToLine, CheckCircle2, Circle, FileText, FileUp, Layers3, LoaderCircle, Maximize2, Minimize2, Play, Plus, RotateCw, Search, ShieldCheck, SlidersHorizontal, TriangleAlert, X, ZoomIn, ZoomOut } from "lucide-react";
+import { ArrowDownToLine, CheckCircle2, Circle, FileText, FileUp, Layers3, LoaderCircle, Maximize2, Minimize2, Minus, Play, Plus, RotateCw, Search, ShieldCheck, SlidersHorizontal, TriangleAlert, X, ZoomIn, ZoomOut } from "lucide-react";
 import { runNestbolt, type EngineProgress, type NestLayout, type NestLibraryPart, type NestResponse } from "@/lib/nesting/engine-client";
 import { buildSvgNestDocument, runSvgNest, type SvgNestProgress, type SvgNestResult } from "@/lib/nesting/svg-nest-client";
 
@@ -621,8 +621,8 @@ export default function NestingWorkspace({ initialFiles = [] }: { initialFiles?:
     return !Number.isInteger(quantity) || quantity < 1 || quantity > MAX_PART_QUANTITY;
   }) || Object.values(partQuantities).some((quantity) => !Number.isInteger(quantity) || quantity < 1 || quantity > MAX_PART_QUANTITY);
   const workspaceClass = expanded
-    ? "fixed inset-3 z-50 grid h-auto min-h-0 grid-cols-1 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl xl:grid-cols-[minmax(280px,19.5%)_minmax(0,1fr)_minmax(340px,23.5%)]"
-    : "relative grid min-h-[680px] grid-cols-1 overflow-hidden rounded-2xl border border-[var(--line)] bg-white shadow-sm xl:h-[calc(100vh-225px)] xl:min-h-[620px] xl:grid-cols-[minmax(280px,19.5%)_minmax(0,1fr)_minmax(340px,23.5%)]";
+    ? "fixed inset-3 z-50 grid h-auto min-h-0 grid-cols-1 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl xl:grid-cols-[minmax(330px,23%)_minmax(0,1fr)_minmax(380px,26%)]"
+    : "relative grid min-h-[680px] grid-cols-1 overflow-hidden rounded-2xl border border-[var(--line)] bg-white shadow-sm xl:h-[calc(100vh-225px)] xl:min-h-[620px] xl:grid-cols-[minmax(330px,23%)_minmax(0,1fr)_minmax(380px,26%)]";
 
   const progressGraphPoints = useMemo(() => {
     if (progressSamples.length < 2) return "";
@@ -704,12 +704,12 @@ export default function NestingWorkspace({ initialFiles = [] }: { initialFiles?:
       </div>
 
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
-        <label className={"flex min-h-[190px] cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed px-4 py-5 text-center transition " + (draggingFiles ? "border-orange-400 bg-orange-50" : "border-slate-300 bg-slate-50/40 hover:border-orange-300 hover:bg-orange-50/30")}>
+        <label className={"flex min-h-[112px] cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed px-4 py-3 text-center transition " + (draggingFiles ? "border-orange-400 bg-orange-50" : "border-slate-300 bg-slate-50/40 hover:border-orange-300 hover:bg-orange-50/30")}>
           <input className="sr-only" type="file" accept=".dxf,.svg" multiple onChange={(event) => { if (event.target.files) addFiles(event.target.files); event.target.value = ""; }}/>
-          <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-orange-50 text-orange-700"><FileUp size={23}/></span>
-          <strong className="mt-3 text-[15px] font-semibold text-slate-800">{files.length ? "Add more DXF or SVG" : "Add DXF or SVG"}</strong>
-          <span className="mt-1 text-[14px] text-slate-500">Drop files here</span>
-          <span className="mt-3 text-[11px] text-slate-400">Multiple files · up to 10 MB each</span>
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-orange-50 text-orange-700"><FileUp size={21}/></span>
+          <strong className="mt-2 text-[16px] font-semibold text-slate-800">{files.length ? "Add more DXF or SVG" : "Add DXF or SVG"}</strong>
+          <span className="mt-0.5 text-[14px] text-slate-500">Drop files here · DXF or SVG</span>
+          <span className="mt-1.5 text-[12px] text-slate-400">Multiple files · up to 10 MB each</span>
         </label>
 
         <button type="button" onClick={() => {
@@ -727,109 +727,109 @@ export default function NestingWorkspace({ initialFiles = [] }: { initialFiles?:
           </button>
         </div>
 
-        {files.length > 0 && <div className="space-y-2">
+        {(files.length > 0 || detectedParts.length > 0) && <div className="space-y-3">
           <div className="flex items-center justify-between">
-            <span className="text-[12px] font-semibold uppercase tracking-wide text-slate-500">Drawings</span>
-            <button type="button" onClick={clearFiles} className="text-[12px] font-medium text-slate-500 hover:text-rose-600">Clear all</button>
+            <div>
+              <div className="text-[15px] font-bold text-slate-800">Drawings & parts</div>
+              <div className="mt-0.5 text-[12px] text-slate-500">{files.length} file(s) · {detectedParts.length} shape(s)</div>
+            </div>
+            <button type="button" onClick={clearFiles} disabled={files.length === 0} className="text-[13px] font-semibold text-slate-500 hover:text-rose-600 disabled:opacity-40">Clear all</button>
           </div>
+
+          <label className="relative block">
+            <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"/>
+            <input value={partSearch} onChange={(event) => setPartSearch(event.target.value)} placeholder="Search parts or file name" className="h-11 w-full rounded-lg border border-slate-200 bg-white pl-10 pr-3 text-[14px] text-slate-700 outline-none focus:border-orange-300 focus:ring-2 focus:ring-orange-100"/>
+          </label>
+          <div className="flex flex-wrap gap-2">
+            {([{value:"all",label:"All parts"},{value:"holes",label:"With holes"},{value:"no-holes",label:"No holes"}] as const).map((filter) => <button key={filter.value} type="button" onClick={() => setPartFilter(filter.value)} className={"rounded-lg border px-3 py-2 text-[12px] font-semibold transition " + (partFilter === filter.value ? "border-orange-200 bg-orange-50 text-orange-800" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50")}>{filter.label}</button>)}
+          </div>
+
           {files.map((file) => {
             const key = fileKey(file);
             const quantity = quantities[key] ?? 1;
-            return <div key={key} className="rounded-xl border border-slate-200 bg-white p-3">
-              <div className="flex min-w-0 items-start gap-2">
-                <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-600"><FileUp size={15}/></span>
+            const fileParts = filteredParts.filter((part) => part.source.startsWith(`${file.name}#`));
+            const fileHasSearchMatch = !partSearch.trim() || file.name.toLowerCase().includes(partSearch.trim().toLowerCase());
+            if (fileParts.length === 0 && !fileHasSearchMatch) return null;
+            return <section key={key} className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+              <div className="flex items-center gap-3 border-b border-slate-100 bg-slate-50/80 px-3.5 py-3">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white text-slate-600 shadow-sm"><FileUp size={18}/></span>
                 <div className="min-w-0 flex-1">
-                  <div className="truncate text-[13px] font-semibold text-slate-700" title={file.name}>{file.name}</div>
-                  <div className="mt-0.5 text-[11px] text-slate-400">{(file.size / 1024).toFixed(1)} KB · {detectedParts.filter((part) => part.source.startsWith(`${file.name}#`)).length} parts</div>
+                  <div className="truncate text-[15px] font-bold text-slate-800" title={file.name}>{file.name}</div>
+                  <div className="mt-0.5 text-[12px] text-slate-500">{(file.size / 1024).toFixed(1)} KB · {detectedParts.filter((part) => part.source.startsWith(`${file.name}#`)).length} part(s)</div>
                 </div>
-                <button type="button" aria-label={"Remove " + file.name} onClick={() => removeFile(file)} className="rounded-md p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"><X size={14}/></button>
+                <button type="button" aria-label={"Remove " + file.name} onClick={() => removeFile(file)} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"><X size={18}/></button>
               </div>
-              <div className="mt-2 flex items-end justify-between gap-2">
-                <label className="min-w-0 text-[12px] font-medium text-slate-500">Default copies
-                  <input type="number" min={1} max={MAX_PART_QUANTITY} step={1} aria-label={"Quantity for " + file.name} value={quantity} onChange={(event) => {
+
+              <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 px-3.5 py-2.5">
+                <label className="text-[12px] font-semibold text-slate-500">Default copies
+                  <input type="number" min={1} max={MAX_PART_QUANTITY} step={1} aria-label={"Default quantity for " + file.name} value={quantity} onFocus={(event) => event.currentTarget.select()} onChange={(event) => {
                     const raw = event.target.value;
-                    const value = raw === "" ? 0 : Math.min(MAX_PART_QUANTITY, Math.max(0, Math.floor(Number(raw))));
+                    const value = raw === "" ? 1 : Math.min(MAX_PART_QUANTITY, Math.max(1, Math.floor(Number(raw))));
                     setQuantities((current) => ({ ...current, [key]: value }));
                     clearResults();
-                  }} onBlur={() => setQuantities((current) => ({ ...current, [key]: Math.min(MAX_PART_QUANTITY, Math.max(1, current[key] || 1)) }))} className="mt-1 h-8 w-20 rounded-md border border-slate-200 bg-white px-2 text-[13px] font-semibold text-slate-700 outline-none focus:border-orange-400"/>
+                  }} className="ml-2 h-9 w-[76px] rounded-lg border border-slate-200 bg-white px-2 text-center text-[14px] font-bold tabular-nums text-slate-800 outline-none focus:border-orange-400 focus:ring-2 focus:ring-orange-100"/>
                 </label>
-                <div className="flex gap-1">
+                <div className="ml-auto flex gap-1.5">
                   {[10, 100].map((step) => <button key={step} type="button" onClick={() => {
                     setQuantities((current) => ({ ...current, [key]: Math.min(MAX_PART_QUANTITY, (current[key] ?? 1) + step) }));
                     clearResults();
-                  }} className="h-8 rounded-md border border-slate-200 bg-white px-2 text-[11px] font-semibold text-slate-600 transition hover:border-orange-200 hover:bg-orange-50 hover:text-orange-800">+{step}</button>)}
+                  }} className="h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-[12px] font-bold text-slate-600 transition hover:border-orange-200 hover:bg-orange-50 hover:text-orange-800">+{step}</button>)}
                 </div>
               </div>
-            </div>;
-          })}
-        </div>}
 
-        {detectedParts.length > 0 && <div className="space-y-2">
-          <div className="flex items-center justify-between">
-            <span className="text-[12px] font-semibold uppercase tracking-wide text-slate-500">Detected parts</span>
-            <span className="text-[11px] text-emerald-700">{filteredParts.length} / {detectedParts.length}</span>
-          </div>
-          <label className="relative block">
-            <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"/>
-            <input value={partSearch} onChange={(event) => setPartSearch(event.target.value)} placeholder="Search parts or file name" className="h-9 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-[12px] text-slate-700 outline-none focus:border-orange-300"/>
-          </label>
-          <div className="flex gap-1.5">
-            {([{value:"all",label:"All"},{value:"holes",label:"With holes"},{value:"no-holes",label:"No holes"}] as const).map((filter) => <button key={filter.value} type="button" onClick={() => setPartFilter(filter.value)} className={"rounded-md border px-2 py-1 text-[11px] font-semibold transition " + (partFilter === filter.value ? "border-orange-200 bg-orange-50 text-orange-800" : "border-slate-200 bg-white text-slate-500 hover:bg-slate-50")}>{filter.label}</button>)}
-          </div>
-          {filteredParts.map((part, index) => {
-            const [minX, minY, maxX, maxY] = part.bounds_mm;
-            const partWidth = Math.max(1, maxX - minX);
-            const partHeight = Math.max(1, maxY - minY);
-            const holes = partHoleCount(part);
-            const sourceName = part.source.split("#")[0];
-            const sourceFile = files.find((file) => part.source.startsWith(`${file.name}#`));
-            const defaultQuantity = sourceFile ? quantities[fileKey(sourceFile)] ?? 1 : 1;
-            const partQuantity = partQuantities[part.id] ?? defaultQuantity;
-            return <div key={part.id} className={"min-w-0 rounded-lg border p-2 transition " + (selectedPartId === part.id ? "border-orange-300 bg-orange-50/70 shadow-sm" : "border-slate-100 bg-slate-50/70")}>
-              <button type="button" onClick={() => setActivePartId(part.id)} className="flex w-full min-w-0 items-center gap-2 text-left">
-              <div className="flex h-11 w-12 shrink-0 items-center justify-center rounded-md bg-white p-1">
-                <svg viewBox={minX + " " + (-maxY) + " " + partWidth + " " + partHeight} className="h-full w-full" preserveAspectRatio="xMidYMid meet">
-                  <g transform="scale(1 -1)"><path d={partPath(part)} fill={palette[index % palette.length]} fillRule="evenodd" stroke="#52677f" strokeWidth={Math.max(partWidth, partHeight) * 0.01}/></g>
-                </svg>
+              <div className="space-y-2 p-2.5">
+                {fileParts.map((part) => {
+                  const detectedIndex = detectedParts.findIndex((item) => item.id === part.id);
+                  const [minX, minY, maxX, maxY] = part.bounds_mm;
+                  const partWidth = Math.max(1, maxX - minX);
+                  const partHeight = Math.max(1, maxY - minY);
+                  const holes = partHoleCount(part);
+                  const partQuantity = partQuantities[part.id] ?? quantity;
+                  const isSelected = selectedPartId === part.id;
+                  return <div key={part.id} className={"flex min-w-0 items-center gap-3 rounded-xl border p-3 transition " + (isSelected ? "border-orange-300 bg-orange-50/60 shadow-sm" : "border-slate-200 bg-white hover:border-slate-300")}>
+                    <button type="button" onClick={() => setActivePartId(part.id)} aria-pressed={isSelected} className="flex min-w-0 flex-1 items-center gap-3 text-left">
+                      <span className="flex h-[68px] w-[72px] shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white p-2">
+                        <svg viewBox={minX + " " + (-maxY) + " " + partWidth + " " + partHeight} className="h-full w-full" preserveAspectRatio="xMidYMid meet">
+                          <g transform="scale(1 -1)"><path d={partPath(part)} fill={palette[detectedIndex % palette.length]} fillRule="evenodd" stroke="#52677f" strokeWidth={Math.max(partWidth, partHeight) * 0.01}/></g>
+                        </svg>
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[16px] font-bold text-slate-800">Part {detectedIndex + 1}</span>
+                        <span className="mt-0.5 block text-[13px] font-medium tabular-nums text-slate-600">{partWidth.toFixed(1)} × {partHeight.toFixed(1)} mm</span>
+                        <span className="mt-0.5 block truncate text-[12px] text-slate-500">{Math.round(part.area_mm2).toLocaleString("en-US")} mm² · {holes} hole(s)</span>
+                        <span className="mt-0.5 block truncate text-[11px] text-slate-400">{part.source.split("#")[0]}</span>
+                      </span>
+                    </button>
+
+                    <div className="grid w-[66px] shrink-0 grid-rows-[34px_30px] overflow-hidden rounded-lg border border-slate-300 bg-white shadow-sm">
+                      <input type="number" min={1} max={MAX_PART_QUANTITY} step={1} value={partQuantity} aria-label={"Copies for part " + part.id} onFocus={(event) => event.currentTarget.select()} onChange={(event) => {
+                        const raw = event.target.value;
+                        if (raw === "") return;
+                        const nextQuantity = Math.min(MAX_PART_QUANTITY, Math.max(1, Math.floor(Number(raw) || 1)));
+                        setPartQuantities((current) => ({ ...current, [part.id]: nextQuantity }));
+                        clearResults();
+                      }} onBlur={(event) => {
+                        const nextQuantity = Math.min(MAX_PART_QUANTITY, Math.max(1, Math.floor(Number(event.currentTarget.value) || 1)));
+                        setPartQuantities((current) => ({ ...current, [part.id]: nextQuantity }));
+                      }} className="h-[34px] w-full border-0 bg-transparent px-1 text-center text-[16px] font-bold tabular-nums text-slate-800 outline-none focus:bg-orange-50"/>
+                      <span className="grid grid-cols-2 border-t border-slate-200">
+                        <button type="button" aria-label={"Decrease copies for part " + part.id} disabled={partQuantity <= 1} onClick={() => {
+                          setPartQuantities((current) => ({ ...current, [part.id]: Math.max(1, (current[part.id] ?? quantity) - 1) }));
+                          clearResults();
+                        }} className="flex items-center justify-center border-r border-slate-200 text-slate-600 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-35"><Minus size={15}/></button>
+                        <button type="button" aria-label={"Increase copies for part " + part.id} disabled={partQuantity >= MAX_PART_QUANTITY} onClick={() => {
+                          setPartQuantities((current) => ({ ...current, [part.id]: Math.min(MAX_PART_QUANTITY, (current[part.id] ?? quantity) + 1) }));
+                          clearResults();
+                        }} className="flex items-center justify-center text-slate-600 transition hover:bg-orange-50 hover:text-orange-700 disabled:cursor-not-allowed disabled:opacity-35"><Plus size={15}/></button>
+                      </span>
+                    </div>
+                  </div>;
+                })}
+                {fileParts.length === 0 && <div className="rounded-lg bg-slate-50 px-3 py-4 text-center text-[13px] text-slate-500">No parts from this file match the current search or filter.</div>}
               </div>
-              <div className="min-w-0 flex-1">
-                <div className="truncate text-[12px] font-semibold text-slate-700">Part {detectedParts.findIndex((item) => item.id === part.id) + 1}</div>
-                <div className="text-[11px] tabular-nums text-slate-500">{partWidth.toFixed(1)} × {partHeight.toFixed(1)} mm</div>
-                <div className="text-[11px] tabular-nums text-slate-400">{Math.round(part.area_mm2).toLocaleString("en-US")} mm² · {holes} hole(s)</div>
-                <div className="truncate text-[10px] text-slate-400">{sourceName}</div>
-              </div>
-              </button>
-              <div className="mt-2 flex items-center justify-between gap-2 border-t border-slate-200/70 pt-2">
-                <span className="text-[11px] font-medium text-slate-500">Copies for this part</span>
-                <div className="flex items-center gap-1">
-                  <input type="number" min={1} max={MAX_PART_QUANTITY} value={partQuantity} aria-label={"Copies for part " + part.id} onChange={(event) => {
-                    const nextQuantity = Math.min(MAX_PART_QUANTITY, Math.max(1, Math.floor(Number(event.target.value) || 1)));
-                    setPartQuantities((current) => ({ ...current, [part.id]: nextQuantity }));
-                    clearResults();
-                  }} className="h-7 w-14 rounded-md border border-slate-200 bg-white px-1.5 text-center text-[11px] font-semibold text-slate-700 outline-none focus:border-orange-400"/>
-                  {[10, 100].map((step) => <button key={step} type="button" onClick={() => {
-                    setPartQuantities((current) => ({ ...current, [part.id]: Math.min(MAX_PART_QUANTITY, (current[part.id] ?? defaultQuantity) + step) }));
-                    clearResults();
-                  }} className="h-7 rounded-md border border-slate-200 bg-white px-1.5 text-[10px] font-semibold text-slate-600 hover:border-orange-200 hover:bg-orange-50 hover:text-orange-800">+{step}</button>)}
-                </div>
-              </div>
-            </div>;
+            </section>;
           })}
-          {filteredParts.length === 0 && <p className="rounded-lg bg-slate-50 px-3 py-4 text-center text-[12px] text-slate-500">No parts match this filter.</p>}
-          {activePartId && detectedParts.some((part) => part.id === activePartId) && (() => {
-            const selected = detectedParts.find((part) => part.id === selectedPartId)!;
-            const [x1, y1, x2, y2] = selected.bounds_mm;
-            return <div className="rounded-lg border border-orange-100 bg-orange-50/50 p-3 text-[12px]">
-              <div className="font-semibold text-slate-800">Selected part details</div>
-              <div className="mt-1 grid grid-cols-2 gap-2 text-slate-600">
-                <span>Width: {(x2 - x1).toFixed(1)} mm</span>
-                <span>Height: {(y2 - y1).toFixed(1)} mm</span>
-                <span>Area: {Math.round(selected.area_mm2).toLocaleString("en-US")} mm²</span>
-                <span>Holes: {partHoleCount(selected)}</span>
-              </div>
-              {previewLayout && <p className="mt-2 text-[11px] text-orange-800">Matching placements are highlighted on the sheet.</p>}
-            </div>;
-          })()}
+          {filteredParts.length === 0 && <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-6 text-center text-[14px] text-slate-500">No parts match these filters.</div>}
         </div>}
 
         <div className="rounded-lg bg-slate-50 px-3 py-2.5 text-[12px] text-slate-500">
