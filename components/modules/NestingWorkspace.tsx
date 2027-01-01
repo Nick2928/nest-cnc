@@ -762,8 +762,8 @@ export default function NestingWorkspace({ initialFiles = [] }: { initialFiles?:
 
               <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 px-3.5 py-2.5">
                 <label className="text-[12px] font-semibold text-slate-500">Default copies
-                  <input type="number" min={1} max={MAX_PART_QUANTITY} step={1} aria-label={"Default quantity for " + file.name} value={quantity} onFocus={(event) => event.currentTarget.select()} onChange={(event) => {
-                    const raw = event.target.value;
+                  <input type="text" inputMode="numeric" pattern="[0-9]*" aria-label={"Default quantity for " + file.name} value={quantity} onFocus={(event) => event.currentTarget.select()} onChange={(event) => {
+                    const raw = event.target.value.replace(/[^0-9]/g, "");
                     const value = raw === "" ? 1 : Math.min(MAX_PART_QUANTITY, Math.max(1, Math.floor(Number(raw))));
                     setQuantities((current) => ({ ...current, [key]: value }));
                     clearResults();
@@ -802,8 +802,8 @@ export default function NestingWorkspace({ initialFiles = [] }: { initialFiles?:
                     </button>
 
                     <div className="grid w-[66px] shrink-0 grid-rows-[34px_30px] overflow-hidden rounded-lg border border-slate-300 bg-white shadow-sm">
-                      <input type="number" min={1} max={MAX_PART_QUANTITY} step={1} value={partQuantity} aria-label={"Copies for part " + part.id} onFocus={(event) => event.currentTarget.select()} onChange={(event) => {
-                        const raw = event.target.value;
+                      <input type="text" inputMode="numeric" pattern="[0-9]*" value={partQuantity} aria-label={"Copies for part " + part.id} onFocus={(event) => event.currentTarget.select()} onChange={(event) => {
+                        const raw = event.target.value.replace(/[^0-9]/g, "");
                         if (raw === "") return;
                         const nextQuantity = Math.min(MAX_PART_QUANTITY, Math.max(1, Math.floor(Number(raw) || 1)));
                         setPartQuantities((current) => ({ ...current, [part.id]: nextQuantity }));
