@@ -66,7 +66,7 @@ self.onmessage = async (event) => {
         name: "NEST CNC job",
         parts: imported.library.parts.map((part) => {
           const sourceFile = files.find(({ name }) => part.source.startsWith(`${name}#`))?.name;
-          const requested = sourceFile ? Number(options.quantities?.[sourceFile] ?? 1) : 1;
+          const requested = Number(options.part_quantities?.[part.id] ?? (sourceFile ? options.quantities?.[sourceFile] ?? 1 : 1));
           const quantity = Number.isFinite(requested)
             ? Math.min(1000, Math.max(1, Math.floor(requested)))
             : 1;

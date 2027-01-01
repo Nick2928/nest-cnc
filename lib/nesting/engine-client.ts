@@ -86,6 +86,7 @@ export interface NestJobOptions {
   seconds: number;
   rotation: "quarter" | "step15" | "free" | "fixed";
   quantities?: Record<string, number>;
+  part_quantities?: Record<string, number>;
   keep?: NestLayout;
   placement_anchor?: "bottom-left" | "bottom-right";
 }
